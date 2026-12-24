@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Ikon Buku Geof 3D">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#22576b" />
+      <stop offset="100%" stop-color="#112d3a" />
+    </radialGradient>
+    <radialGradient id="earthMantle" cx="44%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#2d839b" />
+      <stop offset="100%" stop-color="#184b5e" />
+    </radialGradient>
+    <radialGradient id="outerCore" cx="50%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#df8642" />
+      <stop offset="100%" stop-color="#b4581e" />
+    </radialGradient>
+    <radialGradient id="innerCore" cx="48%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#fff0d4" />
+      <stop offset="100%" stop-color="#e9bc80" />
+    </radialGradient>
+    <clipPath id="earthClip">
+      <circle cx="256" cy="244" r="158" />
+    </clipPath>
+  </defs>
+
+  <!-- Rounded app tile -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="14" y="14" width="484" height="484" rx="100" fill="none" stroke="#397288" stroke-width="4" opacity="0.65" />
+
+  <!-- Subtle expanding seismic wavefront rings -->
+  <circle cx="256" cy="244" r="196" fill="none" stroke="#62b4ca" stroke-width="3" opacity="0.22" stroke-dasharray="10 10" />
+  <circle cx="256" cy="244" r="176" fill="none" stroke="#e49b63" stroke-width="2.5" opacity="0.28" />
+
+  <!-- Stylized Earth interior cutaway -->
+  <g clip-path="url(#earthClip)">
+    <circle cx="256" cy="244" r="158" fill="url(#earthMantle)" />
+    <!-- Outer core -->
+    <circle cx="256" cy="244" r="96" fill="url(#outerCore)" />
+    <!-- Inner core -->
+    <circle cx="256" cy="244" r="46" fill="url(#innerCore)" />
+    <!-- Subtle curved seismic rays from epicenter at top -->
+    <path d="M 256 86 Q 178 158 148 308" fill="none" stroke="#9be0ef" stroke-width="4" stroke-linecap="round" opacity="0.55" />
+    <path d="M 256 86 Q 334 158 364 308" fill="none" stroke="#9be0ef" stroke-width="4" stroke-linecap="round" opacity="0.55" />
+    <path d="M 256 86 Q 214 218 256 402" fill="none" stroke="#fde2bd" stroke-width="3.5" stroke-dasharray="8 7" opacity="0.5" />
+  </g>
+  <!-- Crisp Earth rim -->
+  <circle cx="256" cy="244" r="158" fill="none" stroke="#98d1df" stroke-width="6" opacity="0.88" />
+
+  <!-- Glowing epicenter marker at top of globe -->
+  <circle cx="256" cy="86" r="16" fill="#d86f2c" stroke="#fff7ec" stroke-width="4" />
+
+  <!-- Crisp dark-teal band behind waveform for maximum clarity -->
+  <path
+    d="M 54 274 L 138 274 L 154 246 L 172 308 L 194 184 L 216 334 L 238 228 L 254 294 L 270 258 L 296 274 L 316 218 L 336 322 L 358 242 L 376 286 L 392 268 L 410 274 L 458 274"
+    fill="none"
+    stroke="#0f2b38"
+    stroke-width="26"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.72"
+  />
+  <!-- Iconic ivory seismogram trace -->
+  <path
+    d="M 54 274 L 138 274 L 154 246 L 172 308 L 194 184 L 216 334 L 238 228 L 254 294 L 270 258 L 296 274 L 316 218 L 336 322 L 358 242 L 376 286 L 392 268 L 410 274 L 458 274"
+    fill="none"
+    stroke="#f8f5ee"
+    stroke-width="13"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Subtle terracotta highlight dot at P onset -->
+  <circle cx="194" cy="184" r="9" fill="#f09c5a" />
+
+  <!-- Minimal bottom baseline accent bar matching header stripe -->
+  <rect x="136" y="438" width="240" height="10" rx="5" fill="#c96f32" />
+</svg>
