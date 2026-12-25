@@ -32,8 +32,8 @@ export function SplashScreen({ onFinished }: Props) {
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
 
-    const FADE_AT_MS = 2250;
-    const DONE_AT_MS = 2600;
+    const FADE_AT_MS = 5000;
+    const DONE_AT_MS = 5350;
     const startMs = Date.now();
     let finished = false;
 
@@ -429,6 +429,9 @@ export function SplashScreen({ onFinished }: Props) {
         </p>
         <p className="mt-0.5 text-[10px] leading-snug text-[#86aab7]">
           International Association of Seismology and Physics of the Earth&apos;s Interior
+        </p>
+        <p className="mt-2 text-[11px] font-medium tracking-wide text-[#d4e4ea]">
+          {en ? 'Application created by Yanuar Harry' : 'Aplikasi dibuat oleh Yanuar Harry'}
         </p>
       </footer>
     </div>
