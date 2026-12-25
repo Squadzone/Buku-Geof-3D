@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ExternalLink, X } from 'lucide-react';
 import { getBibliographyGroupMeta, NMSOP2_BIBLIOGRAPHY } from '../../data/bibliography';
 import { getLocalizedGlossary } from '../../data/glossaryEn';
@@ -25,6 +25,15 @@ export function GlossaryModal({ open, onClose, onJumpToChapter }: Props) {
   const { glossary, phases, formulas, mmi } = getLocalizedGlossary(lang);
 
   const peterson = useMemo(() => computePetersonPsd('granit', 60, 12, 50), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 

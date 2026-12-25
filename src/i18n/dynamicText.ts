@@ -229,6 +229,32 @@ export function translateSeismoLabel(text: string, lang: Language): string {
     'Puncak Beam': 'Beam Peak',
     'Sinyal Mentah (Raw)': 'Raw Signal',
     'Derau laut + kota': 'Ocean + city noise',
+    'Stasiun Barat (NET-W)': 'West Station (NET-W)',
+    'Stasiun Utara (NET-N)': 'North Station (NET-N)',
+    'Stasiun Timur (NET-E)': 'East Station (NET-E)',
+    'Timpang': 'Skewed',
+    'Baik': 'Good',
+    'Error Besar': 'Large Error',
+    'Terkendali': 'Constrained',
+    'Gelombang Permukaan': 'Surface Waves',
+    'Batuan Keras (Referensi)': 'Hard Rock (Reference)',
+    'Pos Lereng (EHZ)': 'Slope Station (EHZ)',
+    'Atenuasi jarak': 'Distance attenuation',
+    'Lempeng Dingin (+Vp)': 'Cold Slab (+Vp)',
+    'Tiba lebih cepat': 'Faster arrival',
+    'P Cepat': 'Fast P',
+    'Kantong Magma (−Vp)': 'Magma Chamber (−Vp)',
+    'P Lambat': 'Slow P',
+    'Konversi Moho': 'Moho Conversion',
+    'Batuan Dasar (4–6 Hz)': 'Bedrock (4–6 Hz)',
+    'Gedung Rendah': 'Low-Rise Bldg',
+    'Sensor Pesisir (Det. P)': 'Coastal Sensor (P)',
+    'Sirine @ t=8 dtk': 'Siren @ t=8 s',
+    'P · Sirine': 'P · Siren',
+    'Kota Pesisir (Tiba S)': 'Coastal City (S Arrival)',
+    'Gelombang Tsunami': 'Tsunami Wave',
+    'Jeda P–S 12 dtk': '12 s P–S Lead Time',
+    'S Tiba': 'S Arrives',
   };
   if (exact[text]) return exact[text];
 
@@ -236,8 +262,15 @@ export function translateSeismoLabel(text: string, lang: Language): string {
     .replace('Respons Analog', 'Analog Response')
     .replace('Sinyal Digital', 'Digital Signal')
     .replace('Sinyal Terfilter', 'Filtered Signal')
+    .replace('Kawah Puncak', 'Summit Crater')
     .replace('Pos Gunung Api', 'Volcano Station')
     .replace('Pos Pesisir', 'Coastal Station')
+    .replace('Cekungan', 'Basin')
+    .replace('Resonansi', 'Resonance')
+    .replace('Kompresi +', 'Compression +')
+    .replace('Dilatasi −', 'Dilation −')
+    .replace('Tunda ', 'Delay ')
+    .replace('dtk', 's')
     .replace('granit', 'granite')
     .replace('sedimen', 'sediment')
     .replace('aluvial', 'alluvial')

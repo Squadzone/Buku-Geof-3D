@@ -16,7 +16,15 @@ export function SplashScreen({ onFinished }: Props) {
   const en = lang === 'en';
   const [fading, setFading] = useState(false);
   const onFinishedRef = useRef(onFinished);
+  const dismissedRef = useRef(false);
   onFinishedRef.current = onFinished;
+
+  const dismissNow = () => {
+    if (dismissedRef.current) return;
+    dismissedRef.current = true;
+    setFading(true);
+    window.setTimeout(() => onFinishedRef.current(), 280);
+  };
 
   useEffect(() => {
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -24,12 +32,56 @@ export function SplashScreen({ onFinished }: Props) {
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
 
-    // 4.8 detik tayang penuh agar diagram informatif, rekaman multi-fase, dan footer nyaman terbaca
-    const fadeTimer = window.setTimeout(() => setFading(true), 4800);
-    const doneTimer = window.setTimeout(() => onFinishedRef.current(), 5450);
+    const FADE_AT_MS = 2250;
+    const DONE_AT_MS = 2600;
+    const startMs = Date.now();
+    let finished = false;
+
+    const finishOnce = () => {
+      if (finished || dismissedRef.current) return;
+      finished = true;
+      dismissedRef.current = true;
+      onFinishedRef.current();
+    };
+
+    const checkWallClock = () => {
+      if (finished || dismissedRef.current) return;
+      const elapsed = Date.now() - startMs;
+      if (elapsed >= FADE_AT_MS) {
+        setFading(true);
+      }
+      if (elapsed >= DONE_AT_MS) {
+        finishOnce();
+      }
+    };
+
+    const fadeTimer = window.setTimeout(() => {
+      if (!dismissedRef.current) setFading(true);
+    }, FADE_AT_MS);
+    const doneTimer = window.setTimeout(finishOnce, DONE_AT_MS);
+    const watchdogTimer = window.setInterval(checkWallClock, 100);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkWallClock();
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+        dismissNow();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pageshow', checkWallClock);
+    window.addEventListener('keydown', handleKeyDown);
+
     return () => {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(doneTimer);
+      window.clearInterval(watchdogTimer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pageshow', checkWallClock);
+      window.removeEventListener('keydown', handleKeyDown);
       document.documentElement.style.overflow = prevHtmlOverflow;
       document.body.style.overflow = prevBodyOverflow;
     };
@@ -37,7 +89,8 @@ export function SplashScreen({ onFinished }: Props) {
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-between overflow-hidden overscroll-none touch-none bg-[#163a4a] px-4 py-5 sm:px-6 sm:py-8 text-[#f6f8f7] transition-opacity duration-700 ease-out ${
+      onClick={dismissNow}
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-between overflow-hidden overscroll-none touch-none bg-[#163a4a] px-4 py-5 sm:px-6 sm:py-8 text-[#f6f8f7] transition-opacity duration-300 ease-out ${
         fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
       style={{
@@ -353,7 +406,11 @@ export function SplashScreen({ onFinished }: Props) {
               LR
             </text>
           </svg>
+          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#173c4d]">
+            <div className="splash-progress h-full rounded-full bg-[#7fd3e5]" />
+          </div>
         </div>
+
       </div>
 
       {/* Catatan kaki wajib di bagian bawah */}

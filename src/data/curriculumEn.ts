@@ -306,7 +306,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'The 6.5 Hz signal component folds into a spurious low-frequency waveform.',
       },
     ],
-    diagramType: 'seismometer',
+    diagramType: 'digitizer',
   },
   {
     id: 7,
@@ -353,7 +353,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'Both short- and long-period noise floors drop closer to the NLNM curve.',
       },
     ],
-    diagramType: 'noise-sources',
+    diagramType: 'vault-site',
   },
   {
     id: 8,
@@ -400,7 +400,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'Well-distributed geometry preserves measurement stability from all source directions.',
       },
     ],
-    diagramType: 'array-beam',
+    diagramType: 'network-gap',
   },
   {
     id: 9,
@@ -494,7 +494,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'Combined GNSS timestamps and ADC samples produce SeedLink-ready packets.',
       },
     ],
-    diagramType: 'array-beam',
+    diagramType: 'data-format',
   },
   {
     id: 11,
@@ -588,7 +588,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'Buildings oscillate dramatically when site resonance matches building height.',
       },
     ],
-    diagramType: 'volcano-tsunami',
+    diagramType: 'intensity-mmi',
   },
   {
     id: 13,
@@ -635,7 +635,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'The magma chamber expands upward along the conduit toward the glowing crater.',
       },
     ],
-    diagramType: 'volcano-tsunami',
+    diagramType: 'volcano',
   },
   {
     id: 14,
@@ -682,7 +682,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'Slow ocean swell and high-frequency city noise vanish, revealing crisp P and S onsets.',
       },
     ],
-    diagramType: 'beachball',
+    diagramType: 'signal-filter',
   },
   {
     id: 15,
@@ -729,7 +729,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'Rays passing through hot magma slow down compared to cold slab paths.',
       },
     ],
-    diagramType: 'beachball',
+    diagramType: 'tomography',
   },
   {
     id: 16,
@@ -776,7 +776,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'Estimated PGA (gal) and lateral structural deformation climb steeply.',
       },
     ],
-    diagramType: 'volcano-tsunami',
+    diagramType: 'hazard-hv',
   },
   {
     id: 17,
@@ -823,7 +823,7 @@ export const CHAPTERS_EN: LocalizedChapterData[] = [
         observation: 'Tsunami potential flips to HIGH and the wave train propagates toward the coast.',
       },
     ],
-    diagramType: 'volcano-tsunami',
+    diagramType: 'eews-tsunami',
   },
 ];
 

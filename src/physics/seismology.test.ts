@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildChapterSeismograms,
   computeBeamformingMetrics,
   computeFocalPolarity,
   computeIaspeiArrivals,
@@ -12,6 +13,58 @@ import {
   simulateSeismometerResponse,
   SUMATRA_STATIONS,
 } from './seismology';
+import type { LabState } from '../types';
+
+const TEST_LAB_STATE: LabState = {
+  faultType: 'reverse',
+  stressLevel: 45,
+  hypocenterDepthKm: 20,
+  ruptureTriggered: false,
+  ruptureTime: 0,
+  guessMode: 'off',
+  hypocenterGuess: null,
+  epicenterGuess: null,
+  stationDistanceDeg: 65,
+  particleMode: 'P',
+  showCorePhases: true,
+  showSurfaceWaves: true,
+  bedrockType: 'granit',
+  coastDistanceKm: 40,
+  roadDistanceKm: 6,
+  vaultDepthM: 45,
+  dampingRatio: 0.707,
+  naturalFreqHz: 0.5,
+  samplingRateHz: 50,
+  calibrationPulseActive: false,
+  arrayBackAzimuthDeg: 225,
+  arraySlowness: 0.14,
+  beamAzimuthDeg: 185,
+  beamSlowness: 0.14,
+  arrayNoiseLevel: 0.8,
+  pickingTool: 'P',
+  activePickStation: 'MNSI',
+  picks: {
+    MNSI: { stationId: 'MNSI', pTime: null, sTime: null },
+    LHMI: { stationId: 'LHMI', pTime: null, sTime: null },
+    BKNI: { stationId: 'BKNI', pTime: null, sTime: null },
+    BSI: { stationId: 'BSI', pTime: null, sTime: null },
+  },
+  showTriangulationHint: false,
+  filterMode: 'bandpass',
+  filterLowHz: 0.6,
+  filterHighHz: 2.5,
+  strikeDeg: 315,
+  dipDeg: 35,
+  rakeDeg: 90,
+  showTomographyRays: true,
+  magmaAnomalyStrength: 65,
+  volcanoActivity: 'vt',
+  magmaLevel: 40,
+  quakeMagnitudeMw: 7.4,
+  quakeDepthKm: 30,
+  basinSoil: 'sedimen',
+  tsunamiTriggered: false,
+};
 
 test('IASPEI travel-time curves respect P and S shadow zones', () => {
   const near = computeIaspeiArrivals(40, 33);
@@ -82,4 +135,39 @@ test('MMI intensity increases on soft soil and triggers tsunami alert for shallo
 
   const deepSmall = computeMmiAndTsunami(5.5, 140, 80, 'batuan');
   assert.equal(deepSmall.tsunamiPotential, 'tidak');
+});
+
+test('buildChapterSeismograms produces distinct chapter-aligned channels for chapters 2–17', () => {
+  const expectedIds: Record<number, string[]> = {
+    2: ['BHZ', 'BHN', 'BHE'],
+    3: ['STA-NE', 'STA-NW'],
+    4: ['SURF', 'VAULT'],
+    5: ['GND', 'ANA', 'DIG'],
+    6: ['GND', 'ANA', 'DIG'],
+    7: ['SURF', 'VAULT'],
+    8: ['NET-W', 'NET-N', 'NET-E'],
+    9: ['A1', 'A5', 'BEAM'],
+    10: ['HHZ', 'BHZ', 'LHZ'],
+    11: ['MNSI', 'LHMI', 'BKNI', 'BSI'],
+    12: ['ROCK', 'BASIN'],
+    13: ['KAWAH', 'LERENG'],
+    14: ['RAW', 'FLT'],
+    15: ['SLAB', 'MAGMA', 'RF-PS'],
+    16: ['HARD', 'HV-RES'],
+    17: ['EEWS-P', 'CITY-S'],
+  };
+
+  for (const [chStr, ids] of Object.entries(expectedIds)) {
+    const chNum = Number(chStr);
+    const out = buildChapterSeismograms(chNum, TEST_LAB_STATE);
+    assert.deepEqual(
+      out.channels.map((c) => c.id),
+      ids,
+      `Chapter ${chNum} channels mismatch`
+    );
+    assert.equal(out.durationSec, chNum === 5 || chNum === 6 ? 20 : 60);
+    for (const c of out.channels) {
+      assert.equal(c.samples.length, out.durationSec * out.sampleRateHz);
+    }
+  }
 });

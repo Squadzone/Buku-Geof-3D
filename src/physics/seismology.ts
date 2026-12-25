@@ -658,19 +658,19 @@ function rickerPacket(t: number, t0: number, freq: number, amp: number, decay = 
 }
 
 /**
- * Membangkitkan kanal seismogram sintetis real-time (0–60 detik) sesuai bab aktif
+ * Membangkitkan kanal seismogram sintetis real-time sesuai Bab aktif (Bab 2–17 NMSOP-2)
  */
 export function buildChapterSeismograms(
   chapter: number,
   state: LabState
 ): { channels: SeismogramChannel[]; durationSec: number; sampleRateHz: number } {
-  const durationSec = 60;
-  const sampleRateHz = chapter === 4 ? 50 : 12;
+  const durationSec = chapter === 5 || chapter === 6 ? 20 : 60;
+  const sampleRateHz = chapter === 5 || chapter === 6 ? 50 : 12;
   const n = durationSec * sampleRateHz;
   const dt = 1 / sampleRateHz;
 
   if (chapter === 2) {
-    // Tiga komponen Z, N-S, E-W sesuai jarak episenter 0° - 180°
+    // Bab 2: Gelombang Seismik & Fase IASPEI (Z, N-S, E-W) sesuai jarak episenter 0° - 180°
     const arrivals = computeIaspeiArrivals(state.stationDistanceDeg, 33);
     const windowScale = Math.max(1, (arrivals[arrivals.length - 1]?.timeSec ?? 60) / 52);
     const mapT = (tReal: number) => tReal / windowScale;
@@ -687,10 +687,25 @@ export function buildChapterSeismograms(
 
       for (const ph of arrivals) {
         const tm = mapT(ph.timeSec);
-        if (ph.name === 'P' || ph.name === 'Pg' || ph.name === 'Pn' || ph.name === 'PP' || ph.name === 'PcP' || ph.name === 'PKP' || ph.name === 'PKIKP') {
+        if (
+          ph.name === 'P' ||
+          ph.name === 'Pg' ||
+          ph.name === 'Pn' ||
+          ph.name === 'PP' ||
+          ph.name === 'PcP' ||
+          ph.name === 'PKP' ||
+          ph.name === 'PKIKP'
+        ) {
           z += rickerPacket(t, tm, 1.4, ph.category === 'inti' ? 0.65 : 0.78, 0.7);
           ns += rickerPacket(t, tm, 1.3, 0.24, 0.75);
-        } else if (ph.name === 'S' || ph.name === 'Sg' || ph.name === 'Sn' || ph.name === 'SS' || ph.name === 'ScS' || ph.name === 'SKS') {
+        } else if (
+          ph.name === 'S' ||
+          ph.name === 'Sg' ||
+          ph.name === 'Sn' ||
+          ph.name === 'SS' ||
+          ph.name === 'ScS' ||
+          ph.name === 'SKS'
+        ) {
           ns += rickerPacket(t, tm, 0.85, 0.85, 0.45);
           ew += rickerPacket(t, tm, 0.85, 0.72, 0.45);
           z += rickerPacket(t, tm, 0.9, 0.18, 0.5);
@@ -708,7 +723,11 @@ export function buildChapterSeismograms(
     }
 
     const markers = arrivals
-      .filter((a) => (state.showCorePhases || a.category !== 'inti') && (state.showSurfaceWaves || a.category !== 'permukaan'))
+      .filter(
+        (a) =>
+          (state.showCorePhases || a.category !== 'inti') &&
+          (state.showSurfaceWaves || a.category !== 'permukaan')
+      )
       .slice(0, 7)
       .map((a) => ({
         time: Number(mapT(a.timeSec).toFixed(2)),
@@ -720,7 +739,14 @@ export function buildChapterSeismograms(
       durationSec,
       sampleRateHz,
       channels: [
-        { id: 'BHZ', label: 'BHZ (Vertikal)', sublabel: `Δ=${state.stationDistanceDeg}°`, color: '#38bdf8', samples: zSamples, markers },
+        {
+          id: 'BHZ',
+          label: 'BHZ (Vertikal)',
+          sublabel: `Δ=${state.stationDistanceDeg}°`,
+          color: '#38bdf8',
+          samples: zSamples,
+          markers,
+        },
         { id: 'BHN', label: 'BHN (Utara–Selatan)', color: '#f43f5e', samples: nSamples },
         { id: 'BHE', label: 'BHE (Timur–Barat)', color: '#34d399', samples: eSamples },
       ],
@@ -728,11 +754,60 @@ export function buildChapterSeismograms(
   }
 
   if (chapter === 3) {
-    // Derau stasiun berdasarkan kondisi batuan dasar, pantai, jalan raya, dan kedalaman vault
+    // Bab 3: Sumber Gempa, Polaritas Beachball (+ Kompresi / − Dilatasi) & Durasi Rupture Mw
+    const polNE = computeFocalPolarity(state.strikeDeg, state.dipDeg, state.rakeDeg, 45, 55);
+    const polNW = computeFocalPolarity(state.strikeDeg, state.dipDeg, state.rakeDeg, 315, 55);
+    const signA = polNE >= 0 ? 1 : -1;
+    const signB = polNW >= 0 ? 1 : -1;
+    const mwScale = Math.max(0.45, Math.min(1.85, 0.4 + (state.quakeMagnitudeMw - 4.5) * 0.32));
+    const decay = Math.max(0.18, 0.72 - (state.quakeMagnitudeMw - 4.5) * 0.11);
+
+    const chComp: number[] = [];
+    const chDil: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      const pOnsetA = signA * rickerPacket(t, 12, 1.35, 0.65 * mwScale, 0.7);
+      const sTrainA = rickerPacket(t, 26, 0.75, 0.95 * mwScale, decay);
+      chComp.push(pOnsetA + sTrainA + 0.03 * pseudoNoise(301, i));
+
+      const pOnsetB = signB * rickerPacket(t, 12, 1.35, 0.65 * mwScale, 0.7);
+      const sTrainB = -0.8 * rickerPacket(t, 26, 0.75, 0.9 * mwScale, decay);
+      chDil.push(pOnsetB + sTrainB + 0.03 * pseudoNoise(302, i));
+    }
+
+    return {
+      durationSec,
+      sampleRateHz,
+      channels: [
+        {
+          id: 'STA-NE',
+          label: `Az 45° (${signA > 0 ? 'Kompresi +' : 'Dilatasi −'})`,
+          sublabel: `Mw ${state.quakeMagnitudeMw.toFixed(1)}`,
+          color: signA > 0 ? '#f43f5e' : '#38bdf8',
+          samples: chComp,
+          markers: [
+            { time: 12, label: signA > 0 ? 'P (+)' : 'P (−)', color: signA > 0 ? '#f43f5e' : '#38bdf8' },
+            { time: 26, label: 'S Rupture', color: '#f59e0b' },
+          ],
+        },
+        {
+          id: 'STA-NW',
+          label: `Az 315° (${signB > 0 ? 'Kompresi +' : 'Dilatasi −'})`,
+          sublabel: `Dip ${state.dipDeg}°`,
+          color: signB > 0 ? '#f43f5e' : '#38bdf8',
+          samples: chDil,
+          markers: [{ time: 12, label: signB > 0 ? 'P (+)' : 'P (−)', color: signB > 0 ? '#f43f5e' : '#38bdf8' }],
+        },
+      ],
+    };
+  }
+
+  if (chapter === 4 || chapter === 7) {
+    // Bab 4 (Derau Seismik) & Bab 7 (Situs & Vault): Permukaan vs Vault/Borehole
     const ampMarine = 0.75 * Math.exp(-state.coastDistanceKm / 35);
     const ampRoad = 1.05 * Math.exp(-state.roadDistanceKm / 3.2) * (state.bedrockType === 'granit' ? 0.4 : 1.0);
     const ampBed = state.bedrockType === 'granit' ? 0.08 : state.bedrockType === 'sedimen' ? 0.26 : 0.55;
-    const damp = Math.max(0.28, 1 - state.vaultDepthM / 150);
+    const damp = Math.max(0.24, 1 - state.vaultDepthM / 150);
 
     const zSurface: number[] = [];
     const zVault: number[] = [];
@@ -741,17 +816,23 @@ export function buildChapterSeismograms(
       const marine = ampMarine * Math.sin(2 * Math.PI * 0.17 * t + Math.sin(t * 0.3));
       const traffic = ampRoad * (0.6 * Math.sin(2 * Math.PI * 3.1 * t) + 0.4 * pseudoNoise(33, i));
       const ambient = ampBed * pseudoNoise(31, i);
-      const smallEvent = rickerPacket(t, 28, 1.8, 0.75, 0.55); // gempa lemah M3.2 tersembunyi
+      const smallEvent = rickerPacket(t, 28, 1.8, 0.78, 0.55); // gempa lemah M3.2
 
       zSurface.push(marine + traffic + ambient + smallEvent);
-      zVault.push((marine * 0.85 + traffic * 0.18 + ambient * 0.3) * damp + smallEvent);
+      zVault.push((marine * 0.85 + traffic * 0.18 + ambient * 0.28) * damp + smallEvent);
     }
 
     return {
       durationSec,
       sampleRateHz,
       channels: [
-        { id: 'SURF', label: 'Permukaan (Kota/Pesisir)', sublabel: 'Kontrol', color: '#f43f5e', samples: zSurface },
+        {
+          id: 'SURF',
+          label: 'Permukaan (Kota/Pesisir)',
+          sublabel: 'Kontrol',
+          color: '#f43f5e',
+          samples: zSurface,
+        },
         {
           id: 'VAULT',
           label: `Vault (${state.bedrockType}, -${state.vaultDepthM} m)`,
@@ -764,8 +845,8 @@ export function buildChapterSeismograms(
     };
   }
 
-  if (chapter === 4) {
-    // Respons seismometer, redaman kritis, kalibrasi, & aliasing
+  if (chapter === 5 || chapter === 6) {
+    // Bab 5 (Sensor Seismik) & Bab 6 (Akuisisi Digital ADC, Nyquist & Aliasing)
     const sim = simulateSeismometerResponse(
       state.dampingRatio,
       state.naturalFreqHz,
@@ -777,8 +858,20 @@ export function buildChapterSeismograms(
       durationSec: 20,
       sampleRateHz: 50,
       channels: [
-        { id: 'GND', label: 'Gerakan Tanah Asli', sublabel: 'Referensi', color: '#94a3b8', samples: sim.groundTrace },
-        { id: 'ANA', label: `Respons Analog (ζ=${state.dampingRatio.toFixed(2)})`, color: '#38bdf8', samples: sim.sensorTrace },
+        {
+          id: 'GND',
+          label: 'Gerakan Tanah Asli',
+          sublabel: 'Referensi',
+          color: '#94a3b8',
+          samples: sim.groundTrace,
+        },
+        {
+          id: 'ANA',
+          label: `Respons Analog (ζ=${state.dampingRatio.toFixed(2)})`,
+          sublabel: `f0=${state.naturalFreqHz.toFixed(2)} Hz`,
+          color: '#38bdf8',
+          samples: sim.sensorTrace,
+        },
         {
           id: 'DIG',
           label: `Sinyal Digital (${state.samplingRateHz} Hz)`,
@@ -790,8 +883,60 @@ export function buildChapterSeismograms(
     };
   }
 
-  if (chapter === 5) {
-    // Array Seismik 9 Sensor + Kanal Hasil Beamforming
+  if (chapter === 8) {
+    // Bab 8: Jaringan Seismik & Celah Azimut (Azimuthal Gap)
+    const gapDeg = Math.round(
+      Math.min(285, 65 + Math.abs(((state.beamAzimuthDeg - state.arrayBackAzimuthDeg + 540) % 360) - 180) * 1.15)
+    );
+    const poorGap = gapDeg > 165;
+    const sta1: number[] = [];
+    const sta2: number[] = [];
+    const sta3: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      sta1.push(rickerPacket(t, 11, 1.5, 0.72, 0.55) + rickerPacket(t, 22, 0.9, 0.95, 0.4) + 0.04 * pseudoNoise(801, i));
+      const t2P = poorGap ? 11.4 : 15.0;
+      const t2S = poorGap ? 22.8 : 29.0;
+      sta2.push(rickerPacket(t, t2P, 1.5, 0.65, 0.55) + rickerPacket(t, t2S, 0.9, 0.88, 0.4) + 0.04 * pseudoNoise(802, i));
+      const t3P = poorGap ? 11.9 : 19.5;
+      const t3S = poorGap ? 23.6 : 36.5;
+      sta3.push(rickerPacket(t, t3P, 1.5, 0.62, 0.55) + rickerPacket(t, t3S, 0.9, 0.82, 0.4) + 0.04 * pseudoNoise(803, i));
+    }
+
+    return {
+      durationSec,
+      sampleRateHz,
+      channels: [
+        {
+          id: 'NET-W',
+          label: 'Stasiun Barat (NET-W)',
+          sublabel: `Gap ${gapDeg}°`,
+          color: '#38bdf8',
+          samples: sta1,
+          markers: [{ time: 11, label: 'P', color: '#38bdf8' }],
+        },
+        {
+          id: 'NET-N',
+          label: 'Stasiun Utara (NET-N)',
+          sublabel: poorGap ? 'Timpang' : 'Baik',
+          color: poorGap ? '#f43f5e' : '#34d399',
+          samples: sta2,
+          markers: [{ time: poorGap ? 11.4 : 15.0, label: 'P', color: '#38bdf8' }],
+        },
+        {
+          id: 'NET-E',
+          label: 'Stasiun Timur (NET-E)',
+          sublabel: poorGap ? 'Error Besar' : 'Terkendali',
+          color: '#f59e0b',
+          samples: sta3,
+          markers: [{ time: poorGap ? 11.9 : 19.5, label: 'P', color: '#38bdf8' }],
+        },
+      ],
+    };
+  }
+
+  if (chapter === 9) {
+    // Bab 9: Array Seismik 9 Sensor + Kanal Hasil Beamforming
     const beam = computeBeamformingMetrics(
       state.arrayBackAzimuthDeg,
       state.arraySlowness,
@@ -819,12 +964,12 @@ export function buildChapterSeismograms(
         const trueLag = s.x * sx + s.y * sy;
         const steerLag = beam.delaysSec[k];
         sum += rickerPacket(t - (steerLag - trueLag), tArr0, 1.4, 0.58, 0.45);
-        sum += (state.arrayNoiseLevel * 0.42 * pseudoNoise(50 + k, i)) * 0.35;
+        sum += state.arrayNoiseLevel * 0.42 * pseudoNoise(50 + k, i) * 0.35;
       }
 
       chA1.push(s1 + noise1);
       chA5.push(s5 + noise5);
-      chBeam.push(sum / ARRAY_SENSORS_KM.length * 1.4);
+      chBeam.push((sum / ARRAY_SENSORS_KM.length) * 1.4);
     }
 
     return {
@@ -845,8 +990,68 @@ export function buildChapterSeismograms(
     };
   }
 
-  if (chapter === 6) {
-    // 4 Stasiun Regional Sumatra Utara untuk Picking P & S dan Triangulasi
+  if (chapter === 10) {
+    // Bab 10: Format Data MiniSEED (HHZ / BHZ / LHZ Multi-Rate) & Telemetri SeedLink
+    const hhz: number[] = [];
+    const bhz: number[] = [];
+    const lhz: number[] = [];
+    const stepBhz = 2; // decimated stepped preview
+    const stepLhz = 6; // coarse 1 Hz-like stepped preview
+
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      const bodyP = rickerPacket(t, 12, 2.6, 0.68, 0.75);
+      const bodyS = rickerPacket(t, 22, 1.3, 0.92, 0.42);
+      const surf = rickerPacket(t, 34, 0.28, 0.85, 0.16);
+      hhz.push(bodyP + bodyS + surf * 0.55 + 0.03 * pseudoNoise(1001, i));
+    }
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      const iB = Math.floor(i / stepBhz) * stepBhz;
+      const tB = iB * dt;
+      bhz.push(rickerPacket(tB, 12, 1.7, 0.6, 0.7) + rickerPacket(tB, 22, 1.0, 0.88, 0.4) + rickerPacket(t, 34, 0.28, 0.8, 0.16));
+
+      const iL = Math.floor(i / stepLhz) * stepLhz;
+      const tL = iL * dt;
+      lhz.push(rickerPacket(tL, 34, 0.28, 0.95, 0.15) + 0.15 * rickerPacket(tL, 22, 0.35, 0.5, 0.3));
+    }
+
+    return {
+      durationSec,
+      sampleRateHz,
+      channels: [
+        {
+          id: 'HHZ',
+          label: `HHZ (${state.samplingRateHz} Hz)`,
+          sublabel: 'MiniSEED 512B',
+          color: '#38bdf8',
+          samples: hhz,
+          markers: [
+            { time: 12, label: 'P', color: '#38bdf8' },
+            { time: 22, label: 'S', color: '#f43f5e' },
+          ],
+        },
+        {
+          id: 'BHZ',
+          label: 'BHZ (20 Hz · Broadband)',
+          sublabel: 'SeedLink Live',
+          color: '#34d399',
+          samples: bhz,
+        },
+        {
+          id: 'LHZ',
+          label: 'LHZ (1 Hz · Long-Period)',
+          sublabel: 'Gelombang Permukaan',
+          color: '#f59e0b',
+          samples: lhz,
+          markers: [{ time: 34, label: 'LR', color: '#f59e0b' }],
+        },
+      ],
+    };
+  }
+
+  if (chapter === 11) {
+    // Bab 11: 4 Stasiun Regional Sumatra Utara untuk Picking P & S dan Triangulasi
     const channels: SeismogramChannel[] = SUMATRA_STATIONS.map((st, idx) => {
       const samples: number[] = [];
       for (let i = 0; i < n; i++) {
@@ -885,8 +1090,102 @@ export function buildChapterSeismograms(
     return { durationSec, sampleRateHz, channels };
   }
 
-  if (chapter === 7) {
-    // Penyaringan Frekuensi: sinyal gempa terkubur derau laut (0.14 Hz) & derau kota (4.8 Hz)
+  if (chapter === 12) {
+    // Bab 12: Intensitas Makroseismik (MMI & ShakeMap) — Perbandingan Batuan Keras vs Cekungan
+    const mmiInfo = computeMmiAndTsunami(state.quakeMagnitudeMw, state.quakeDepthKm, 85, state.basinSoil);
+    const magScale = Math.max(0.35, Math.min(2.1, 0.35 + (state.quakeMagnitudeMw - 4.5) * 0.36));
+    const depthAtten = Math.max(0.42, 1 - (state.quakeDepthKm - 10) / 220);
+    const soilAmp = state.basinSoil === 'lunak' ? 1.95 : state.basinSoil === 'sedimen' ? 1.4 : 0.92;
+
+    const rockCh: number[] = [];
+    const basinCh: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      const base =
+        rickerPacket(t, 14, 1.8, 0.45 * magScale * depthAtten, 0.65) +
+        rickerPacket(t, 24, 0.95, 0.85 * magScale * depthAtten, 0.34);
+      rockCh.push(base + 0.03 * pseudoNoise(1201, i));
+
+      const basinCoda = rickerPacket(t, 27, 0.62, 0.95 * magScale * depthAtten * soilAmp, 0.16);
+      basinCh.push(base * soilAmp + basinCoda + 0.04 * pseudoNoise(1202, i));
+    }
+
+    return {
+      durationSec,
+      sampleRateHz,
+      channels: [
+        {
+          id: 'ROCK',
+          label: 'Batuan Keras (Referensi)',
+          sublabel: `H=${state.quakeDepthKm} km`,
+          color: '#38bdf8',
+          samples: rockCh,
+        },
+        {
+          id: 'BASIN',
+          label: `Cekungan (${state.basinSoil})`,
+          sublabel: `MMI ${mmiInfo.mmiRoman} · ${mmiInfo.pgaGal} Gal`,
+          color: '#f43f5e',
+          samples: basinCh,
+          markers: [{ time: 24, label: `MMI ${mmiInfo.mmiRoman}`, color: '#f43f5e' }],
+        },
+      ],
+    };
+  }
+
+  if (chapter === 13) {
+    // Bab 13: Seismologi Gunung Berapi (VT, LP, Hybrid, Guguran, Tremor)
+    const activity: VolcanoActivity = state.volcanoActivity;
+    const summitSamples: number[] = [];
+    const slopeSamples: number[] = [];
+    const magmaScale = 0.55 + (state.magmaLevel / 100) * 0.95;
+
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      let sig = 0.04 * pseudoNoise(81, i);
+      if (activity === 'tenang') {
+        sig += 0.05 * Math.sin(2 * Math.PI * 0.2 * t);
+      } else if (activity === 'vt') {
+        sig += rickerPacket(t, 12, 4.2, 0.85, 0.9) + rickerPacket(t, 34, 4.5, 0.72, 0.85);
+      } else if (activity === 'lp') {
+        sig += rickerPacket(t, 15, 0.9, 0.92, 0.28) + rickerPacket(t, 38, 1.1, 0.78, 0.3);
+      } else if (activity === 'hybrid') {
+        sig += rickerPacket(t, 16, 4.5, 0.75, 1.4) + rickerPacket(t, 17, 0.85, 0.65, 0.25);
+      } else if (activity === 'guguran') {
+        const env = Math.sin(Math.max(0, Math.min(Math.PI, ((t - 10) / 30) * Math.PI)));
+        sig += env * 0.68 * pseudoNoise(82, i);
+      } else {
+        sig += (0.55 + 0.35 * Math.sin(0.25 * t)) * Math.sin(2 * Math.PI * 1.45 * t) + 0.15 * pseudoNoise(83, i);
+      }
+
+      summitSamples.push(sig * magmaScale);
+      slopeSamples.push(sig * magmaScale * 0.58 + 0.03 * pseudoNoise(84, i));
+    }
+
+    return {
+      durationSec,
+      sampleRateHz,
+      channels: [
+        {
+          id: 'KAWAH',
+          label: `Kawah Puncak (${activity.toUpperCase()})`,
+          sublabel: `Magma ${state.magmaLevel}%`,
+          color: '#f59e0b',
+          samples: summitSamples,
+        },
+        {
+          id: 'LERENG',
+          label: 'Pos Lereng (EHZ)',
+          sublabel: 'Atenuasi jarak',
+          color: '#38bdf8',
+          samples: slopeSamples,
+        },
+      ],
+    };
+  }
+
+  if (chapter === 14) {
+    // Bab 14: Pemrosesan Sinyal & Hodogram — Penyaringan Frekuensi
     const raw: number[] = [];
     for (let i = 0; i < n; i++) {
       const t = i * dt;
@@ -918,47 +1217,145 @@ export function buildChapterSeismograms(
     };
   }
 
-  // Bab 8: Gunung Berapi (VT, LP, Hybrid, Guguran, Tremor) + Efek Tanah Lunak
-  const activity: VolcanoActivity = state.volcanoActivity;
-  const rockSamples: number[] = [];
-  const soilSamples: number[] = [];
-  const ampScale = 0.5 + (state.quakeMagnitudeMw - 4.0) * 0.18;
+  if (chapter === 15) {
+    // Bab 15: Tomografi 3D (+Vp Lempeng Dingin vs −Vp Magma) & Receiver Function (P → Ps Moho)
+    const delaySec = Number(((state.magmaAnomalyStrength / 100) * 6.5).toFixed(1));
+    const slabCh: number[] = [];
+    const magmaCh: number[] = [];
+    const rfCh: number[] = [];
+
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      slabCh.push(rickerPacket(t, 14, 1.6, 0.85, 0.65) + 0.03 * pseudoNoise(1501, i));
+      const magmaT = 16 + delaySec;
+      magmaCh.push(
+        rickerPacket(t, magmaT, 0.85, 0.68 * (1 - state.magmaAnomalyStrength / 320), 0.35) +
+          0.035 * pseudoNoise(1502, i)
+      );
+      const psDelay = 3.8 + (state.magmaAnomalyStrength / 100) * 2.2;
+      rfCh.push(
+        rickerPacket(t, 15, 1.5, 0.92, 1.1) +
+          rickerPacket(t, 15 + psDelay, 1.2, 0.62, 0.85) +
+          0.02 * pseudoNoise(1503, i)
+      );
+    }
+
+    return {
+      durationSec,
+      sampleRateHz,
+      channels: [
+        {
+          id: 'SLAB',
+          label: 'Lempeng Dingin (+Vp)',
+          sublabel: 'Tiba lebih cepat',
+          color: '#38bdf8',
+          samples: slabCh,
+          markers: [{ time: 14, label: 'P Cepat', color: '#38bdf8' }],
+        },
+        {
+          id: 'MAGMA',
+          label: 'Kantong Magma (−Vp)',
+          sublabel: `Tunda +${delaySec} dtk`,
+          color: '#f43f5e',
+          samples: magmaCh,
+          markers: [{ time: 16 + delaySec, label: 'P Lambat', color: '#f43f5e' }],
+        },
+        {
+          id: 'RF-PS',
+          label: 'Receiver Function (Ps)',
+          sublabel: 'Konversi Moho',
+          color: '#34d399',
+          samples: rfCh,
+          markers: [
+            { time: 15, label: 'P', color: '#38bdf8' },
+            { time: 15 + 3.8 + (state.magmaAnomalyStrength / 100) * 2.2, label: 'Ps Moho', color: '#34d399' },
+          ],
+        },
+      ],
+    };
+  }
+
+  if (chapter === 16) {
+    // Bab 16: Bahaya Seismik & Resonansi H/V (Nakamura) — Batuan Dasar vs Tanah Lunak
+    const magScale = Math.max(0.45, 0.4 + (state.quakeMagnitudeMw - 4.5) * 0.3);
+    const soilFreq = state.basinSoil === 'lunak' ? 0.62 : state.basinSoil === 'sedimen' ? 1.45 : 4.2;
+    const soilGain = state.basinSoil === 'lunak' ? 1.95 : state.basinSoil === 'sedimen' ? 1.35 : 0.78;
+    const rockCh: number[] = [];
+    const soilCh: number[] = [];
+
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      rockCh.push(rickerPacket(t, 16, 4.4, 0.72 * magScale, 0.75) + 0.04 * pseudoNoise(1601, i));
+      const resTrain =
+        rickerPacket(t, 16.5, soilFreq, 0.9 * magScale * soilGain, 0.14) +
+        (state.basinSoil === 'lunak' ? 0.35 * magScale * Math.sin(2 * Math.PI * 0.62 * t) * (t > 17 && t < 48 ? 1 : 0) : 0);
+      soilCh.push(resTrain + 0.04 * pseudoNoise(1602, i));
+    }
+
+    return {
+      durationSec,
+      sampleRateHz,
+      channels: [
+        {
+          id: 'HARD',
+          label: 'Batuan Dasar (4–6 Hz)',
+          sublabel: 'Gedung Rendah',
+          color: '#38bdf8',
+          samples: rockCh,
+        },
+        {
+          id: 'HV-RES',
+          label: `Resonansi (${state.basinSoil})`,
+          sublabel: `f0 ≈ ${soilFreq.toFixed(2)} Hz`,
+          color: '#f43f5e',
+          samples: soilCh,
+          markers: [{ time: 17, label: `f0 ${soilFreq.toFixed(1)}Hz`, color: '#f43f5e' }],
+        },
+      ],
+    };
+  }
+
+  // Bab 17: Peringatan Dini Gempa (EEWS) & Gelombang Tsunami
+  const mmiCoast = computeMmiAndTsunami(state.quakeMagnitudeMw, state.quakeDepthKm, 85, state.basinSoil);
+  const magScale = Math.max(0.45, 0.4 + (state.quakeMagnitudeMw - 4.5) * 0.32);
+  const tsunamiActive = state.tsunamiTriggered || mmiCoast.tsunamiPotential === 'tinggi';
+  const sensorP: number[] = [];
+  const cityS: number[] = [];
 
   for (let i = 0; i < n; i++) {
     const t = i * dt;
-    let sig = 0.04 * pseudoNoise(81, i);
-    if (activity === 'tenang') {
-      sig += 0.05 * Math.sin(2 * Math.PI * 0.2 * t);
-    } else if (activity === 'vt') {
-      sig += rickerPacket(t, 12, 4.2, 0.85, 0.9) + rickerPacket(t, 34, 4.5, 0.72, 0.85);
-    } else if (activity === 'lp') {
-      sig += rickerPacket(t, 15, 0.9, 0.92, 0.28) + rickerPacket(t, 38, 1.1, 0.78, 0.3);
-    } else if (activity === 'hybrid') {
-      sig += rickerPacket(t, 16, 4.5, 0.75, 1.4) + rickerPacket(t, 17, 0.85, 0.65, 0.25);
-    } else if (activity === 'guguran') {
-      const env = Math.sin(Math.max(0, Math.min(Math.PI, ((t - 10) / 30) * Math.PI)));
-      sig += env * 0.68 * pseudoNoise(82, i);
-    } else {
-      // Tremor vulkanik menerus harmonik
-      sig += (0.55 + 0.35 * Math.sin(0.25 * t)) * Math.sin(2 * Math.PI * 1.45 * t) + 0.15 * pseudoNoise(83, i);
-    }
+    const earlyP = rickerPacket(t, 8, 1.9, 0.72 * magScale, 0.65);
+    const coastS = rickerPacket(t, 15, 1.0, 0.92 * magScale, 0.35);
+    sensorP.push(earlyP + coastS + 0.03 * pseudoNoise(1701, i));
 
-    rockSamples.push(sig * ampScale * 0.7);
-    const soilFactor = state.basinSoil === 'lunak' ? 1.85 : state.basinSoil === 'sedimen' ? 1.35 : 0.85;
-    soilSamples.push(sig * ampScale * soilFactor);
+    const cityP = rickerPacket(t, 16, 1.6, 0.42 * magScale, 0.65);
+    const citySWave = rickerPacket(t, 28, 0.85, 0.98 * magScale, 0.28);
+    const tsunamiTrain = tsunamiActive ? rickerPacket(t, 38, 0.22, 1.15 * magScale, 0.1) : 0;
+    cityS.push(cityP + citySWave + tsunamiTrain + 0.035 * pseudoNoise(1702, i));
   }
 
   return {
     durationSec,
     sampleRateHz,
     channels: [
-      { id: 'VOLC', label: `Pos Gunung Api (${activity.toUpperCase()})`, color: '#f59e0b', samples: rockSamples },
       {
-        id: 'COAST',
-        label: `Pos Pesisir (${state.basinSoil})`,
-        sublabel: `Mw ${state.quakeMagnitudeMw.toFixed(1)}`,
+        id: 'EEWS-P',
+        label: 'Sensor Pesisir (Det. P)',
+        sublabel: 'Sirine @ t=8 dtk',
+        color: '#38bdf8',
+        samples: sensorP,
+        markers: [{ time: 8, label: 'P · Sirine', color: '#f59e0b' }],
+      },
+      {
+        id: 'CITY-S',
+        label: 'Kota Pesisir (Tiba S)',
+        sublabel: tsunamiActive ? 'Gelombang Tsunami' : 'Jeda P–S 12 dtk',
         color: '#f43f5e',
-        samples: soilSamples,
+        samples: cityS,
+        markers: [
+          { time: 28, label: 'S Tiba', color: '#f43f5e' },
+          ...(tsunamiActive ? [{ time: 38, label: 'Tsunami', color: '#0ea5e9' }] : []),
+        ],
       },
     ],
   };

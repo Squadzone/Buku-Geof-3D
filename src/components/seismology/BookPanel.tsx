@@ -118,10 +118,10 @@ export function BookPanel({
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [chapter, activeTab]);
 
-  const shadowInfo = labGroup === 2 ? getShadowZoneStatus(labState.stationDistanceDeg) : null;
-  const iaspeiList = labGroup === 2 ? computeIaspeiArrivals(labState.stationDistanceDeg, 33).slice(0, 6) : [];
+  const shadowInfo = chapter === 2 || labGroup === 2 ? getShadowZoneStatus(labState.stationDistanceDeg) : null;
+  const iaspeiList = chapter === 2 || labGroup === 2 ? computeIaspeiArrivals(labState.stationDistanceDeg, 33).slice(0, 6) : [];
   const psdInfo =
-    labGroup === 3
+    chapter === 4 || chapter === 7 || labGroup === 3
       ? computePetersonPsd(
           labState.bedrockType,
           labState.coastDistanceKm,
@@ -130,7 +130,7 @@ export function BookPanel({
         )
       : null;
   const beamMetrics =
-    labGroup === 5
+    chapter === 8 || chapter === 9 || labGroup === 5
       ? computeBeamformingMetrics(
           labState.arrayBackAzimuthDeg,
           labState.arraySlowness,
@@ -138,9 +138,12 @@ export function BookPanel({
           labState.beamSlowness
         )
       : null;
-  const magTable = labGroup === 6 || labGroup === 8 ? computeMagnitudes(labState.quakeMagnitudeMw) : null;
+  const magTable =
+    chapter === 3 || chapter === 11 || chapter === 12 || chapter === 16 || chapter === 17 || labGroup === 6 || labGroup === 8
+      ? computeMagnitudes(labState.quakeMagnitudeMw)
+      : null;
   const mmiResult =
-    labGroup === 8
+    chapter === 12 || chapter === 16 || chapter === 17 || labGroup === 8
       ? computeMmiAndTsunami(labState.quakeMagnitudeMw, labState.quakeDepthKm, 85, labState.basinSoil)
       : null;
 
@@ -182,7 +185,7 @@ export function BookPanel({
               role="tab"
               aria-selected={active}
               onClick={() => onChangeTab(t.id as BookTab)}
-              className={`truncate rounded-md px-2 py-1.5 text-[11.5px] font-medium transition-all cursor-pointer ${
+              className={`truncate rounded-md px-2 py-1.5 text-[11.5px] font-medium cursor-pointer ${
                 active
                   ? 'border border-[#1e6f84] bg-[#fcfbf8] text-[#155363] font-semibold shadow-xs'
                   : 'border border-transparent text-[#4b5d67] hover:bg-[#e6e3da] hover:text-[#1f2b33]'
@@ -347,8 +350,8 @@ export function BookPanel({
 
         {activeTab === 'eksperimen' && (
           <div className="space-y-5">
-            {/* LAB 1 */}
-            {labGroup === 1 && (
+            {/* BAB 1: Tektonik & Mekanisme Sesar */}
+            {chapter === 1 && (
               <>
                 <div className="space-y-2">
                   <span className="text-xs font-medium text-slate-300">
@@ -434,8 +437,8 @@ export function BookPanel({
               </>
             )}
 
-            {/* LAB 2 */}
-            {labGroup === 2 && (
+            {/* BAB 2: Gelombang & Interior Bumi */}
+            {chapter === 2 && (
               <>
                 <SliderRow
                   id="station-dist-slider"
@@ -518,9 +521,105 @@ export function BookPanel({
               </>
             )}
 
-            {/* LAB 3 */}
-            {labGroup === 3 && (
+            {/* BAB 3: Sumber Gempa, Skala Magnitudo Mw & Mekanisme Fokus (Beachball) */}
+            {chapter === 3 && magTable && (
               <>
+                <div className="space-y-2">
+                  <SliderRow
+                    id="ch3-mw-slider"
+                    label={isEn ? 'Magnitude Scale Saturation Test (Mw)' : 'Uji Saturasi Skala Magnitudo (Mw)'}
+                    value={labState.quakeMagnitudeMw}
+                    min={4.5}
+                    max={9.2}
+                    step={0.1}
+                    unit="Mw"
+                    formatVal={(v) => v.toFixed(1)}
+                    onChange={(v) => onUpdateState({ quakeMagnitudeMw: v })}
+                  />
+                  <div className="grid grid-cols-4 gap-1.5 text-center font-mono tabular-nums">
+                    {[
+                      ['ML', magTable.ml],
+                      ['mb', magTable.mb],
+                      ['Ms', magTable.ms],
+                      ['Mw', magTable.mw],
+                    ].map(([k, v]) => (
+                      <div key={String(k)} className="rounded border border-[#1f2d42] bg-[#0b1220] py-1.5">
+                        <div className="text-[10px] text-slate-400">{k}</div>
+                        <div className={`text-xs font-semibold ${k === 'Mw' ? 'text-amber-300' : 'text-slate-200'}`}>
+                          {Number(v).toFixed(2)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    {translateMagnitudeNote(labState.quakeMagnitudeMw, magTable.note, lang)}
+                  </p>
+                </div>
+
+                <div className="border-t border-[#1f2d42] pt-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-200">
+                      {isEn ? 'Focal Mechanism (2D Beachball)' : 'Mekanisme Fokus (Beachball 2D)'}
+                    </span>
+                    <span className="text-[11px] text-amber-300 text-right">
+                      {translateFaultMechanism(labState.rakeDeg, classifyFaultMechanism(labState.rakeDeg), lang)}
+                    </span>
+                  </div>
+                  <div className="flex justify-center rounded border border-[#1f2d42] bg-[#0b1220] py-3">
+                    <BeachballSvg strikeDeg={labState.strikeDeg} dipDeg={labState.dipDeg} rakeDeg={labState.rakeDeg} size={156} />
+                  </div>
+                  <div className="flex gap-1.5">
+                    {[
+                      { label: isEn ? 'Thrust Fault' : 'Sesar Naik', s: 315, d: 35, r: 90 },
+                      { label: isEn ? 'Normal Fault' : 'Sesar Turun', s: 12, d: 45, r: -90 },
+                      { label: isEn ? 'Strike-Slip' : 'Sesar Geser', s: 0, d: 88, r: 0 },
+                    ].map((pre) => (
+                      <button
+                        key={pre.label}
+                        type="button"
+                        onClick={() => onUpdateState({ strikeDeg: pre.s, dipDeg: pre.d, rakeDeg: pre.r })}
+                        className="flex-1 rounded border border-[#1f2d42] bg-[#0b1220] px-2 py-1 text-[11px] text-slate-300 hover:border-amber-500/60 cursor-pointer"
+                      >
+                        {pre.label}
+                      </button>
+                    ))}
+                  </div>
+                  <SliderRow id="ch3-strike-sl" label="Strike" value={labState.strikeDeg} min={0} max={360} unit="°" onChange={(v) => onUpdateState({ strikeDeg: v })} />
+                  <SliderRow id="ch3-dip-sl" label="Dip" value={labState.dipDeg} min={5} max={90} unit="°" onChange={(v) => onUpdateState({ dipDeg: v })} />
+                  <SliderRow id="ch3-rake-sl" label="Rake" value={labState.rakeDeg} min={-180} max={180} unit="°" onChange={(v) => onUpdateState({ rakeDeg: v })} />
+                </div>
+
+                {labGroup === 1 && (
+                  <div className="border-t border-[#1f2d42] pt-3 space-y-2.5">
+                    <SliderRow
+                      id="ch3-stress-slider"
+                      label={isEn ? 'Asperity Elastic Stress' : 'Tegangan Elastis Asperity'}
+                      value={labState.stressLevel}
+                      min={0}
+                      max={100}
+                      unit="%"
+                      onChange={(v) => onUpdateState({ stressLevel: v })}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* BAB 4 & BAB 7: Derau Seismik (Bab 4) & Pemilihan Situs / Vault (Bab 7) */}
+            {(chapter === 4 || chapter === 7) && (
+              <>
+                {chapter === 7 && (
+                  <SliderRow
+                    id="vault-depth-slider"
+                    label={isEn ? 'Vault / Borehole Depth' : 'Kedalaman Ruang Vault / Borehole'}
+                    value={labState.vaultDepthM}
+                    min={0}
+                    max={120}
+                    unit="m"
+                    onChange={(v) => onUpdateState({ vaultDepthM: v })}
+                  />
+                )}
+
                 <div className="space-y-2">
                   <span className="text-xs font-medium text-slate-300">
                     {isEn ? 'Station Bedrock Type' : 'Jenis Batuan Dasar Stasiun'}
@@ -569,15 +668,18 @@ export function BookPanel({
                   formatVal={(v) => v.toFixed(1)}
                   onChange={(v) => onUpdateState({ roadDistanceKm: v })}
                 />
-                <SliderRow
-                  id="vault-depth-slider"
-                  label={isEn ? 'Vault / Borehole Depth' : 'Kedalaman Ruang Vault / Borehole'}
-                  value={labState.vaultDepthM}
-                  min={0}
-                  max={120}
-                  unit="m"
-                  onChange={(v) => onUpdateState({ vaultDepthM: v })}
-                />
+
+                {chapter === 4 && (
+                  <SliderRow
+                    id="vault-depth-slider-ch4"
+                    label={isEn ? 'Vault / Borehole Depth' : 'Kedalaman Ruang Vault / Borehole'}
+                    value={labState.vaultDepthM}
+                    min={0}
+                    max={120}
+                    unit="m"
+                    onChange={(v) => onUpdateState({ vaultDepthM: v })}
+                  />
+                )}
 
                 <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs space-y-1">
                   <div className="text-slate-400">
@@ -597,9 +699,22 @@ export function BookPanel({
               </>
             )}
 
-            {/* LAB 4 */}
-            {labGroup === 4 && (
+            {/* BAB 5 (Sensor) & BAB 6 (Akuisisi & Digitalisasi) */}
+            {(chapter === 5 || chapter === 6) && (
               <>
+                {chapter === 6 && (
+                  <SliderRow
+                    id="sr-slider-top"
+                    label={isEn ? 'ADC Sampling Rate (fs)' : 'Laju Pencuplikan ADC (Sampling Rate)'}
+                    value={labState.samplingRateHz}
+                    min={5}
+                    max={100}
+                    step={1}
+                    unit="Hz"
+                    onChange={(v) => onUpdateState({ samplingRateHz: v })}
+                  />
+                )}
+
                 <SliderRow
                   id="damping-slider"
                   label={isEn ? 'Damping Ratio (ζ)' : 'Rasio Redaman (ζ)'}
@@ -625,16 +740,19 @@ export function BookPanel({
                   formatVal={(v) => v.toFixed(2)}
                   onChange={(v) => onUpdateState({ naturalFreqHz: v })}
                 />
-                <SliderRow
-                  id="sr-slider"
-                  label={isEn ? 'Sampling Rate' : 'Laju Pencuplikan (Sampling Rate)'}
-                  value={labState.samplingRateHz}
-                  min={5}
-                  max={100}
-                  step={1}
-                  unit="Hz"
-                  onChange={(v) => onUpdateState({ samplingRateHz: v })}
-                />
+
+                {chapter === 5 && (
+                  <SliderRow
+                    id="sr-slider"
+                    label={isEn ? 'Sampling Rate' : 'Laju Pencuplikan (Sampling Rate)'}
+                    value={labState.samplingRateHz}
+                    min={5}
+                    max={100}
+                    step={1}
+                    unit="Hz"
+                    onChange={(v) => onUpdateState({ samplingRateHz: v })}
+                  />
+                )}
 
                 <label className="flex items-center gap-2 rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs text-slate-200 cursor-pointer">
                   <input
@@ -668,8 +786,57 @@ export function BookPanel({
               </>
             )}
 
-            {/* LAB 5 */}
-            {labGroup === 5 && beamMetrics && (
+            {/* BAB 8: Jaringan Seismik & Celah Azimut */}
+            {chapter === 8 && (() => {
+              const spreadDeg = Math.max(45, Math.min(360, Math.abs(labState.beamAzimuthDeg - labState.arrayBackAzimuthDeg) * 2.2 + 90));
+              const azGap = Math.round(360 - spreadDeg * 0.82);
+              const poorGap = azGap > 180;
+              return (
+                <>
+                  <SliderRow
+                    id="net-spread-slider"
+                    label={isEn ? 'Adjust Station Sector Azimuth' : 'Geser Sebaran Sudut Stasiun'}
+                    value={labState.beamAzimuthDeg}
+                    min={0}
+                    max={360}
+                    unit="°"
+                    onChange={(v) => onUpdateState({ beamAzimuthDeg: v })}
+                  />
+                  <SliderRow
+                    id="net-ref-slider"
+                    label={isEn ? 'Reference Station Azimuth' : 'Azimut Referensi Jaringan'}
+                    value={labState.arrayBackAzimuthDeg}
+                    min={0}
+                    max={360}
+                    unit="°"
+                    onChange={(v) => onUpdateState({ arrayBackAzimuthDeg: v })}
+                  />
+
+                  <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs space-y-1.5">
+                    <div className="flex justify-between font-mono tabular-nums">
+                      <span className="text-slate-400">
+                        {isEn ? 'Primary Azimuthal Gap' : 'Celah Azimut Maksimum'}
+                      </span>
+                      <span className={`font-bold ${poorGap ? 'text-rose-400' : 'text-emerald-400'}`}>
+                        {azGap}° ({poorGap ? (isEn ? 'Poor Coverage' : 'Timpang') : (isEn ? 'Well Constrained' : 'Baik')})
+                      </span>
+                    </div>
+                    <p className="text-slate-300 leading-relaxed">
+                      {poorGap
+                        ? isEn
+                          ? 'Stations cluster on one side (>180° gap), stretching the epicenter error ellipse outward.'
+                          : 'Stasiun menumpuk di satu sisi (celah >180°), membuat elips ketidakpastian episenter memanjang.'
+                        : isEn
+                          ? 'Stations surround the epicenter evenly (gap ≤180°), locking the error ellipse tightly.'
+                          : 'Stasiun mengepung episenter dari berbagai arah (celah ≤180°) sehingga posisi episenter terkendali.'}
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
+
+            {/* BAB 9: Array Seismik & Beamforming */}
+            {chapter === 9 && beamMetrics && (
               <>
                 <SliderRow
                   id="true-az-slider"
@@ -730,8 +897,61 @@ export function BookPanel({
               </>
             )}
 
-            {/* LAB 6 */}
-            {labGroup === 6 && magTable && (
+            {/* BAB 10: Format Data SEED, MiniSEED & Telemetri FDSN */}
+            {chapter === 10 && (
+              <>
+                <SliderRow
+                  id="ch10-sr-slider"
+                  label={isEn ? 'MiniSEED Packet Sampling Rate' : 'Laju Sampel Paket MiniSEED'}
+                  value={labState.samplingRateHz}
+                  min={10}
+                  max={100}
+                  step={5}
+                  unit="Hz"
+                  onChange={(v) => onUpdateState({ samplingRateHz: v })}
+                />
+
+                <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs space-y-2">
+                  <div className="font-semibold text-slate-200">
+                    {isEn ? 'FDSN Data Architecture & Compression' : 'Arsitektur Paket Data & Standar FDSN'}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 font-mono text-[11px] tabular-nums">
+                    <div className="rounded border border-[#1f2d42] bg-[#0f1623] p-2">
+                      <div className="text-[10px] text-slate-400">MiniSEED Steim-2</div>
+                      <div className="font-semibold text-amber-300">
+                        512 byte / {isEn ? 'record' : 'rekord'}
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#1f2d42] bg-[#0f1623] p-2">
+                      <div className="text-[10px] text-slate-400">HHZ / BHZ / LHZ</div>
+                      <div className="font-semibold text-emerald-400">
+                        {labState.samplingRateHz} / 20 / 1 Hz
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-slate-300 leading-relaxed">
+                    {isEn
+                      ? 'Waveform blocks travel in real time over SeedLink TCP, paired with StationXML (instrument response) and QuakeML (earthquake catalog).'
+                      : 'Blok gelombang dikirim real-time lewat protokol SeedLink TCP, dipadukan dengan StationXML (respon sensor) dan QuakeML (katalog gempa).'}
+                  </p>
+                </div>
+
+                {labGroup === 4 && (
+                  <label className="flex items-center gap-2 rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={labState.calibrationPulseActive}
+                      onChange={(e) => onUpdateState({ calibrationPulseActive: e.target.checked })}
+                      className="accent-amber-500"
+                    />
+                    {isEn ? 'Inject Test Calibration Signal' : 'Sisipkan Sinyal Uji Kalibrasi'}
+                  </label>
+                )}
+              </>
+            )}
+
+            {/* BAB 11: Interpretasi, Picking Fase P & S, dan Triangulasi Episenter */}
+            {chapter === 11 && magTable && (
               <>
                 <div className="space-y-2">
                   <span className="text-xs font-medium text-slate-300">
@@ -809,7 +1029,7 @@ export function BookPanel({
                 <div className="space-y-2 border-t border-[#1f2d42] pt-3">
                   <SliderRow
                     id="mw-compare-slider"
-                    label={isEn ? 'Magnitude Scale Saturation Test (Mw)' : 'Uji Saturasi Skala Magnitudo (Mw)'}
+                    label={isEn ? 'Earthquake Magnitude Estimate (Mw)' : 'Estimasi Skala Magnitudo (Mw)'}
                     value={labState.quakeMagnitudeMw}
                     min={4.5}
                     max={9.2}
@@ -833,15 +1053,171 @@ export function BookPanel({
                       </div>
                     ))}
                   </div>
-                  <p className="text-[11px] text-slate-400">
-                    {translateMagnitudeNote(labState.quakeMagnitudeMw, magTable.note, lang)}
+                </div>
+              </>
+            )}
+
+            {/* BAB 12: Intensitas Makroseismik (MMI) & ShakeMap */}
+            {chapter === 12 && mmiResult && (
+              <>
+                <SliderRow
+                  id="ch12-mw"
+                  label={isEn ? 'Earthquake Magnitude (Mw)' : 'Magnitudo Gempa (Mw)'}
+                  value={labState.quakeMagnitudeMw}
+                  min={4.0}
+                  max={9.0}
+                  step={0.1}
+                  unit="Mw"
+                  formatVal={(v) => v.toFixed(1)}
+                  onChange={(v) => onUpdateState({ quakeMagnitudeMw: v })}
+                />
+                <SliderRow
+                  id="ch12-depth"
+                  label={isEn ? 'Hypocenter Depth' : 'Kedalaman Hiposenter'}
+                  value={labState.quakeDepthKm}
+                  min={10}
+                  max={150}
+                  unit="km"
+                  onChange={(v) => onUpdateState({ quakeDepthKm: v })}
+                />
+
+                <div className="space-y-2">
+                  <span className="text-xs font-medium text-slate-300">
+                    {isEn ? 'Coastal Basin Soil Condition' : 'Kondisi Tanah Cekungan Pesisir'}
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['batuan', 'sedimen', 'lunak'] as const).map((soil) => (
+                      <button
+                        key={soil}
+                        type="button"
+                        onClick={() => onUpdateState({ basinSoil: soil })}
+                        className={`rounded border px-2 py-1.5 text-xs font-medium cursor-pointer ${
+                          labState.basinSoil === soil
+                            ? 'border-sky-500 bg-sky-500/20 text-sky-200'
+                            : 'border-[#1f2d42] bg-[#0b1220] text-slate-300'
+                        }`}
+                      >
+                        {soil === 'batuan'
+                          ? isEn
+                            ? 'Hard Rock'
+                            : 'Batuan Keras'
+                          : soil === 'sedimen'
+                            ? isEn
+                              ? 'Sediment'
+                              : 'Sedimen'
+                            : isEn
+                              ? 'Soft Soil'
+                              : 'Tanah Lunak'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs space-y-2">
+                  <div className="flex justify-between font-mono tabular-nums">
+                    <span className="text-slate-400">
+                      {isEn ? 'Estimated ShakeMap Intensity' : 'Estimasi Intensitas ShakeMap'}
+                    </span>
+                    <span className="font-bold text-amber-300">MMI {mmiResult.mmiRoman} ({mmiResult.pgaGal} gal)</span>
+                  </div>
+                  <div className="flex justify-between font-mono tabular-nums">
+                    <span className="text-slate-400">
+                      {isEn ? 'Local Soil Amplification' : 'Faktor Amplifikasi Tanah'}
+                    </span>
+                    <span className="font-semibold text-sky-300">+{mmiResult.soilAmplification.toFixed(1)} MMI</span>
+                  </div>
+                  <p className="text-slate-300 leading-relaxed">
+                    {isEn
+                      ? 'Shallow hypocenters and soft alluvial basins amplify PGA and push macroseismic intensity higher on the MMI I–XII scale.'
+                      : 'Hiposenter dangkal dan cekungan sedimen lunak memperbesar percepatan tanah (PGA) sehingga menaikkan skala kerusakan MMI I–XII.'}
                   </p>
                 </div>
               </>
             )}
 
-            {/* LAB 7 */}
-            {labGroup === 7 && (
+            {/* BAB 13: Seismologi Gunung Berapi */}
+            {chapter === 13 && (
+              <>
+                <div className="space-y-2">
+                  <span className="text-xs font-medium text-slate-300">
+                    {isEn ? 'Volcanic Activity Signal' : 'Sinyal Aktivitas Gunung Berapi'}
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        ['tenang', isEn ? 'Quiet' : 'Tenang'],
+                        ['vt', isEn ? 'VT (Deep)' : 'VT (Dalam)'],
+                        ['lp', isEn ? 'LP (Fluid)' : 'LP (Fluida)'],
+                        ['hybrid', 'Hybrid'],
+                        ['guguran', isEn ? 'Rockfall' : 'Guguran'],
+                        ['tremor', 'Tremor'],
+                      ] as Array<[VolcanoActivity, string]>
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => onUpdateState({ volcanoActivity: id })}
+                        className={`rounded border px-2 py-1.5 text-xs font-medium cursor-pointer ${
+                          labState.volcanoActivity === id
+                            ? 'border-amber-500 bg-amber-500/20 text-amber-200'
+                            : 'border-[#1f2d42] bg-[#0b1220] text-slate-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <SliderRow
+                  id="magma-level"
+                  label={isEn ? 'Magma Level / Ascent' : 'Kedalaman / Kenaikan Magma'}
+                  value={labState.magmaLevel}
+                  min={0}
+                  max={100}
+                  unit="%"
+                  onChange={(v) => onUpdateState({ magmaLevel: v })}
+                />
+
+                {labGroup === 7 && (
+                  <SliderRow
+                    id="ch13-magma-anom"
+                    label={isEn ? 'Magma Chamber Tomography Anomaly' : 'Anomali Kantong Magma Tomografi'}
+                    value={labState.magmaAnomalyStrength}
+                    min={10}
+                    max={100}
+                    unit="%"
+                    onChange={(v) => onUpdateState({ magmaAnomalyStrength: v })}
+                  />
+                )}
+
+                <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs text-slate-300 space-y-1">
+                  <div className="font-semibold text-amber-300">
+                    {isEn ? 'Volcano Monitoring Interpretation' : 'Interpretasi Pemantauan Gunung Api'}
+                  </div>
+                  <p className="leading-relaxed">
+                    {labState.volcanoActivity === 'vt'
+                      ? isEn
+                        ? 'Volcano-Tectonic (VT) high-frequency events mark brittle rock fracturing as magma pushes upward.'
+                        : 'Gempa Vulkanik-Tektonik (VT) berfrekuensi tinggi menandai peretakan batuan akibat dorongan magma naik.'
+                      : labState.volcanoActivity === 'lp'
+                        ? isEn
+                          ? 'Long-Period (LP) signals indicate resonance of pressurized magmatic fluids and gas inside fractures.'
+                          : 'Sinyal Long-Period (LP) menunjukkan resonansi fluida magma dan gas bertekanan di dalam celah pipa magma.'
+                        : labState.volcanoActivity === 'tremor'
+                          ? isEn
+                            ? 'Continuous harmonic tremor warns of sustained magma movement near the crater.'
+                            : 'Tremor harmonik menerus menandakan pergerakan magma berkesinambungan mendekati kawah puncak.'
+                          : isEn
+                            ? 'Compare VT, LP, Hybrid, Rockfall, and Tremor waveforms on the seismogram console below.'
+                            : 'Amati perbedaan pola gelombang VT, LP, Hybrid, Guguran, dan Tremor pada konsol seismogram di bawah.'}
+                  </p>
+                </div>
+              </>
+            )}
+
+            {/* BAB 14: Pemrosesan Sinyal & Hodogram 3D */}
+            {chapter === 14 && (
               <>
                 <div className="space-y-2">
                   <span className="text-xs font-medium text-slate-300">
@@ -889,130 +1265,66 @@ export function BookPanel({
                   </div>
                 </div>
 
-                <div className="border-t border-[#1f2d42] pt-3 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-200">
-                      {isEn ? 'Focal Mechanism (2D Beachball)' : 'Mekanisme Fokus (Beachball 2D)'}
-                    </span>
-                    <span className="text-[11px] text-amber-300 text-right">
-                      {translateFaultMechanism(labState.rakeDeg, classifyFaultMechanism(labState.rakeDeg), lang)}
-                    </span>
+                <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs text-slate-300 space-y-1.5">
+                  <div className="font-semibold text-sky-300">
+                    {isEn ? '3D Particle Polarization (Hodogram Z–N–E)' : 'Polarisasi Partikel 3D (Hodogram Z–N–E)'}
                   </div>
-                  <div className="flex justify-center rounded border border-[#1f2d42] bg-[#0b1220] py-3">
-                    <BeachballSvg strikeDeg={labState.strikeDeg} dipDeg={labState.dipDeg} rakeDeg={labState.rakeDeg} size={156} />
-                  </div>
-                  <div className="flex gap-1.5">
-                    {[
-                      { label: isEn ? 'Thrust Fault' : 'Sesar Naik', s: 315, d: 35, r: 90 },
-                      { label: isEn ? 'Normal Fault' : 'Sesar Turun', s: 12, d: 45, r: -90 },
-                      { label: isEn ? 'Strike-Slip' : 'Sesar Geser', s: 0, d: 88, r: 0 },
-                    ].map((pre) => (
-                      <button
-                        key={pre.label}
-                        type="button"
-                        onClick={() => onUpdateState({ strikeDeg: pre.s, dipDeg: pre.d, rakeDeg: pre.r })}
-                        className="flex-1 rounded border border-[#1f2d42] bg-[#0b1220] px-2 py-1 text-[11px] text-slate-300 hover:border-amber-500/60 cursor-pointer"
-                      >
-                        {pre.label}
-                      </button>
-                    ))}
-                  </div>
-                  <SliderRow id="strike-sl" label="Strike" value={labState.strikeDeg} min={0} max={360} unit="°" onChange={(v) => onUpdateState({ strikeDeg: v })} />
-                  <SliderRow id="dip-sl" label="Dip" value={labState.dipDeg} min={5} max={90} unit="°" onChange={(v) => onUpdateState({ dipDeg: v })} />
-                  <SliderRow id="rake-sl" label="Rake" value={labState.rakeDeg} min={-180} max={180} unit="°" onChange={(v) => onUpdateState({ rakeDeg: v })} />
-                </div>
-
-                <div className="border-t border-[#1f2d42] pt-3 space-y-2">
-                  <SliderRow
-                    id="magma-anom"
-                    label={isEn ? 'Tomography Magma Chamber Anomaly' : 'Anomali Kantong Magma Tomografi'}
-                    value={labState.magmaAnomalyStrength}
-                    min={10}
-                    max={100}
-                    unit="%"
-                    onChange={(v) => onUpdateState({ magmaAnomalyStrength: v })}
-                  />
-                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={labState.showTomographyRays}
-                      onChange={(e) => onUpdateState({ showTomographyRays: e.target.checked })}
-                      className="accent-amber-500"
-                    />
-                    {isEn ? 'Show 3D Tomography Rays' : 'Tampilkan Sinar Tomografi 3D'}
-                  </label>
+                  <p className="leading-relaxed">
+                    {isEn
+                      ? 'The 3D Hodogram isolates linear P polarization (blue) from transverse S & Rayleigh ellipses (red). Switch the bandpass filter above to suppress 0.14 Hz ocean swell and 4.8 Hz cultural noise.'
+                      : 'Hodogram 3D memisahkan polarisasi linear gelombang P (biru) dari gerak geser S & elips Rayleigh (merah). Aktifkan filter Bandpass (0,6–2,5 Hz) di atas untuk membersihkan derau laut (0,14 Hz) dan kota (4,8 Hz).'}
+                  </p>
                 </div>
               </>
             )}
 
-            {/* LAB 8 */}
-            {labGroup === 8 && mmiResult && (
+            {/* BAB 15: Tomografi Seismik 3D & Receiver Function */}
+            {chapter === 15 && (
+              <>
+                <SliderRow
+                  id="magma-anom"
+                  label={isEn ? 'Tomography Magma Chamber Anomaly' : 'Anomali Kantong Magma Tomografi (−Vp)'}
+                  value={labState.magmaAnomalyStrength}
+                  min={10}
+                  max={100}
+                  unit="%"
+                  onChange={(v) => onUpdateState({ magmaAnomalyStrength: v })}
+                />
+                <label className="flex items-center gap-2 rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={labState.showTomographyRays}
+                    onChange={(e) => onUpdateState({ showTomographyRays: e.target.checked })}
+                    className="accent-amber-500"
+                  />
+                  {isEn ? 'Show 3D Tomography Rays' : 'Tampilkan Sinar Tomografi 3D'}
+                </label>
+
+                <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs space-y-1.5">
+                  <div className="flex justify-between font-mono tabular-nums">
+                    <span className="text-slate-400">
+                      {isEn ? 'Travel-Time Delay (Δt Magma)' : 'Perlatusan Waktu Tempuh (Δt Magma)'}
+                    </span>
+                    <span className="font-semibold text-amber-300">
+                      +{(1.2 + (labState.magmaAnomalyStrength / 100) * 4.5).toFixed(1)} {isEn ? 's' : 'dtk'}
+                    </span>
+                  </div>
+                  <p className="text-slate-300 leading-relaxed">
+                    {isEn
+                      ? 'Cold subducted lithosphere (+Vp fast) accelerates teleseismic P rays, while hot partial melt (−Vp slow) delays arrivals. In Receiver Function view, the tPs − tP delay maps Moho crustal thickness.'
+                      : 'Lempeng subduksi dingin (+Vp cepat) mempercepat rambat sinar P, sedangkan kantong magma panas (−Vp lambat) memperlambat tiba gelombang. Pada mode Receiver Function, jeda tPs − tP memetakan ketebalan kerak hingga batas Moho.'}
+                  </p>
+                </div>
+              </>
+            )}
+
+            {/* BAB 16: Penilaian Bahaya Seismik & Resonansi H/V */}
+            {chapter === 16 && mmiResult && (
               <>
                 <div className="space-y-2">
                   <span className="text-xs font-medium text-slate-300">
-                    {isEn ? 'Volcanic Activity Signal' : 'Sinyal Aktivitas Gunung Berapi'}
+                    {isEn ? 'Basin Soil Type (Controls H/V Frequency f₀)' : 'Jenis Tanah Cekungan (Penentu Frekuensi H/V f₀)'}
                   </span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(
-                      [
-                        ['tenang', isEn ? 'Quiet' : 'Tenang'],
-                        ['vt', isEn ? 'VT (Deep)' : 'VT (Dalam)'],
-                        ['lp', isEn ? 'LP (Fluid)' : 'LP (Fluida)'],
-                        ['hybrid', 'Hybrid'],
-                        ['guguran', isEn ? 'Rockfall' : 'Guguran'],
-                        ['tremor', 'Tremor'],
-                      ] as Array<[VolcanoActivity, string]>
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => onUpdateState({ volcanoActivity: id })}
-                        className={`rounded border px-2 py-1.5 text-xs font-medium cursor-pointer ${
-                          labState.volcanoActivity === id
-                            ? 'border-amber-500 bg-amber-500/20 text-amber-200'
-                            : 'border-[#1f2d42] bg-[#0b1220] text-slate-300'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <SliderRow
-                  id="magma-level"
-                  label={isEn ? 'Magma Level / Ascent' : 'Kedalaman / Kenaikan Magma'}
-                  value={labState.magmaLevel}
-                  min={0}
-                  max={100}
-                  unit="%"
-                  onChange={(v) => onUpdateState({ magmaLevel: v })}
-                />
-
-                <div className="border-t border-[#1f2d42] pt-3 space-y-3">
-                  <span className="text-xs font-semibold text-slate-200">
-                    {isEn ? 'Megathrust, MMI & Tsunami Simulation' : 'Simulasi Megathrust, MMI & Tsunami'}
-                  </span>
-                  <SliderRow
-                    id="ch8-mw"
-                    label={isEn ? 'Earthquake Magnitude (Mw)' : 'Magnitudo Gempa (Mw)'}
-                    value={labState.quakeMagnitudeMw}
-                    min={4.0}
-                    max={9.0}
-                    step={0.1}
-                    unit="Mw"
-                    formatVal={(v) => v.toFixed(1)}
-                    onChange={(v) => onUpdateState({ quakeMagnitudeMw: v })}
-                  />
-                  <SliderRow
-                    id="ch8-depth"
-                    label={isEn ? 'Hypocenter Depth' : 'Kedalaman Hiposenter'}
-                    value={labState.quakeDepthKm}
-                    min={10}
-                    max={150}
-                    unit="km"
-                    onChange={(v) => onUpdateState({ quakeDepthKm: v })}
-                  />
                   <div className="grid grid-cols-3 gap-1.5">
                     {(['batuan', 'sedimen', 'lunak'] as const).map((soil) => (
                       <button
@@ -1039,56 +1351,158 @@ export function BookPanel({
                       </button>
                     ))}
                   </div>
+                </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onUpdateState({ tsunamiTriggered: !labState.tsunamiTriggered })}
-                    className={`w-full rounded border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      labState.tsunamiTriggered
-                        ? 'border-sky-400 bg-sky-500/25 text-sky-100'
-                        : 'border-amber-500 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
-                    }`}
-                  >
-                    {labState.tsunamiTriggered
-                      ? isEn
-                        ? 'Stop Tsunami Simulation'
-                        : 'Hentikan Simulasi Tsunami'
-                      : isEn
-                        ? 'Trigger Tsunami Wave'
-                        : 'Picu Gelombang Tsunami'}
-                  </button>
+                <SliderRow
+                  id="ch16-mw"
+                  label={isEn ? 'Scenario Magnitude (Mw)' : 'Magnitudo Skenario (Mw)'}
+                  value={labState.quakeMagnitudeMw}
+                  min={4.0}
+                  max={9.0}
+                  step={0.1}
+                  unit="Mw"
+                  formatVal={(v) => v.toFixed(1)}
+                  onChange={(v) => onUpdateState({ quakeMagnitudeMw: v })}
+                />
+                <SliderRow
+                  id="ch16-depth"
+                  label={isEn ? 'Hypocenter Depth' : 'Kedalaman Hiposenter'}
+                  value={labState.quakeDepthKm}
+                  min={10}
+                  max={150}
+                  unit="km"
+                  onChange={(v) => onUpdateState({ quakeDepthKm: v })}
+                />
 
-                  <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs space-y-1.5">
-                    <div className="flex justify-between font-mono tabular-nums">
-                      <span className="text-slate-400">
-                        {isEn ? 'Estimated Coastal Intensity' : 'Estimasi Intensitas Pesisir'}
-                      </span>
-                      <span className="font-bold text-amber-300">MMI {mmiResult.mmiRoman} ({mmiResult.pgaGal} gal)</span>
-                    </div>
-                    <div className="flex justify-between font-mono tabular-nums">
-                      <span className="text-slate-400">{isEn ? 'Tsunami Potential' : 'Potensi Tsunami'}</span>
-                      <span
-                        className={
-                          mmiResult.tsunamiPotential === 'tinggi'
-                            ? 'font-bold text-rose-400'
-                            : mmiResult.tsunamiPotential === 'waspada'
-                              ? 'font-bold text-amber-300'
-                              : 'font-bold text-emerald-400'
-                        }
-                      >
-                        {mmiResult.tsunamiPotential === 'tinggi'
-                          ? `${isEn ? 'HIGH' : 'TINGGI'} (~${mmiResult.waveHeightM} m)`
-                          : mmiResult.tsunamiPotential === 'waspada'
-                            ? `${isEn ? 'WATCH' : 'WASPADA'} (~${mmiResult.waveHeightM} m)`
-                            : isEn
-                              ? 'LOW / NONE'
-                              : 'RENDAH / TIDAK'}
-                      </span>
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      {translateTsunamiReason(mmiResult.tsunamiPotential, mmiResult.tsunamiReason, lang)}
-                    </p>
+                <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs space-y-1.5">
+                  <div className="flex justify-between font-mono tabular-nums">
+                    <span className="text-slate-400">
+                      {isEn ? 'Dominant Resonance Target' : 'Target Resonansi Dominan'}
+                    </span>
+                    <span className="font-bold text-amber-300">
+                      {labState.basinSoil === 'lunak'
+                        ? isEn
+                          ? '~0.6 Hz (12-Fl High-Rise)'
+                          : '~0,6 Hz (Gedung 12 Lantai)'
+                        : labState.basinSoil === 'sedimen'
+                          ? isEn
+                            ? '~1.5 Hz (6-Fl Mid-Rise)'
+                            : '~1,5 Hz (Gedung 6 Lantai)'
+                          : isEn
+                            ? '~4–6 Hz (2-Fl Low-Rise)'
+                            : '~4–6 Hz (Gedung 2 Lantai)'}
+                    </span>
                   </div>
+                  <div className="flex justify-between font-mono tabular-nums">
+                    <span className="text-slate-400">
+                      {isEn ? 'Estimated Intensity / PGA' : 'Estimasi Intensitas / PGA'}
+                    </span>
+                    <span className="font-semibold text-sky-300">
+                      MMI {mmiResult.mmiRoman} ({mmiResult.pgaGal} gal)
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* BAB 17: Sistem Peringatan Dini EEWS & Tsunami */}
+            {chapter === 17 && mmiResult && (
+              <>
+                <SliderRow
+                  id="ch17-mw"
+                  label={isEn ? 'Earthquake Magnitude (Mw)' : 'Magnitudo Gempa (Mw)'}
+                  value={labState.quakeMagnitudeMw}
+                  min={4.0}
+                  max={9.0}
+                  step={0.1}
+                  unit="Mw"
+                  formatVal={(v) => v.toFixed(1)}
+                  onChange={(v) => onUpdateState({ quakeMagnitudeMw: v })}
+                />
+                <SliderRow
+                  id="ch17-depth"
+                  label={isEn ? 'Hypocenter Depth' : 'Kedalaman Hiposenter'}
+                  value={labState.quakeDepthKm}
+                  min={10}
+                  max={150}
+                  unit="km"
+                  onChange={(v) => onUpdateState({ quakeDepthKm: v })}
+                />
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['batuan', 'sedimen', 'lunak'] as const).map((soil) => (
+                    <button
+                      key={soil}
+                      type="button"
+                      onClick={() => onUpdateState({ basinSoil: soil })}
+                      className={`rounded border px-2 py-1.5 text-xs font-medium cursor-pointer ${
+                        labState.basinSoil === soil
+                          ? 'border-sky-500 bg-sky-500/20 text-sky-200'
+                          : 'border-[#1f2d42] bg-[#0b1220] text-slate-300'
+                      }`}
+                    >
+                      {soil === 'batuan'
+                        ? isEn
+                          ? 'Hard Rock'
+                          : 'Batuan Keras'
+                        : soil === 'sedimen'
+                          ? isEn
+                            ? 'Sediment'
+                            : 'Sedimen'
+                          : isEn
+                            ? 'Soft Soil'
+                            : 'Tanah Lunak'}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onUpdateState({ tsunamiTriggered: !labState.tsunamiTriggered })}
+                  className={`w-full rounded border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    labState.tsunamiTriggered
+                      ? 'border-sky-400 bg-sky-500/25 text-sky-100'
+                      : 'border-amber-500 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+                  }`}
+                >
+                  {labState.tsunamiTriggered
+                    ? isEn
+                      ? 'Stop Tsunami Simulation'
+                      : 'Hentikan Simulasi Tsunami'
+                    : isEn
+                      ? 'Trigger Tsunami Wave'
+                      : 'Picu Gelombang Tsunami'}
+                </button>
+
+                <div className="rounded border border-[#1f2d42] bg-[#0b1220] p-3 text-xs space-y-1.5">
+                  <div className="flex justify-between font-mono tabular-nums">
+                    <span className="text-slate-400">
+                      {isEn ? 'Estimated Coastal Intensity' : 'Estimasi Intensitas Pesisir'}
+                    </span>
+                    <span className="font-bold text-amber-300">MMI {mmiResult.mmiRoman} ({mmiResult.pgaGal} gal)</span>
+                  </div>
+                  <div className="flex justify-between font-mono tabular-nums">
+                    <span className="text-slate-400">{isEn ? 'Tsunami Potential' : 'Potensi Tsunami'}</span>
+                    <span
+                      className={
+                        mmiResult.tsunamiPotential === 'tinggi'
+                          ? 'font-bold text-rose-400'
+                          : mmiResult.tsunamiPotential === 'waspada'
+                            ? 'font-bold text-amber-300'
+                            : 'font-bold text-emerald-400'
+                      }
+                    >
+                      {mmiResult.tsunamiPotential === 'tinggi'
+                        ? `${isEn ? 'HIGH' : 'TINGGI'} (~${mmiResult.waveHeightM} m)`
+                        : mmiResult.tsunamiPotential === 'waspada'
+                          ? `${isEn ? 'WATCH' : 'WASPADA'} (~${mmiResult.waveHeightM} m)`
+                          : isEn
+                            ? 'LOW / NONE'
+                            : 'RENDAH / TIDAK'}
+                    </span>
+                  </div>
+                  <p className="text-slate-300 leading-relaxed">
+                    {translateTsunamiReason(mmiResult.tsunamiPotential, mmiResult.tsunamiReason, lang)}
+                  </p>
                 </div>
               </>
             )}
@@ -1155,8 +1569,8 @@ export function BookPanel({
               </div>
             )}
 
-            {/* Info singkat kemajuan triangulasi khusus Lab 6 */}
-            {labGroup === 6 && (
+            {/* Info singkat kemajuan triangulasi khusus Bab 11 */}
+            {chapter === 11 && (
               <div className="rounded border border-[#24344d] bg-[#0b1220] p-3 text-xs text-slate-300 space-y-1">
                 <div className="font-semibold text-sky-300">
                   {isEn ? 'North Sumatra Case Study Target' : 'Target Studi Kasus Sumatra Utara'}

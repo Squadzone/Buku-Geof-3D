@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BookPanel } from './components/seismology/BookPanel';
 import { GlossaryModal } from './components/seismology/GlossaryModal';
 import { Header } from './components/seismology/Header';
 import { SeismogramConsole } from './components/seismology/SeismogramConsole';
 import { SplashScreen } from './components/seismology/SplashScreen';
-import { SeismologyViewport } from './components/three/SeismologyViewport';
+
+const SeismologyViewport = lazy(() =>
+  import('./components/three/SeismologyViewport').then((m) => ({
+    default: m.SeismologyViewport,
+  }))
+);
 import {
   getDefaultSceneForChapter,
   type SceneVariantIndex,
@@ -86,8 +91,19 @@ export default function App() {
   const [presetTrigger, setPresetTrigger] = useState(0);
   const [showLabels, setShowLabels] = useState(true);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(
+    () => typeof window !== 'undefined' && !new URLSearchParams(window.location.search).has('autostart')
+  );
   const handleSplashFinished = useCallback(() => setShowSplash(false), []);
+
+  // Preload 3D chunk quietly while splash screen plays so transition is instant
+  useEffect(() => {
+    if (!showSplash) return;
+    const t = window.setTimeout(() => {
+      void import('./components/three/SeismologyViewport');
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [showSplash]);
   const [activeScene, setActiveScene] = useState<{ labGroup: LabGroupId; variant: SceneVariantIndex }>(
     () => getDefaultSceneForChapter(1)
   );
@@ -98,21 +114,21 @@ export default function App() {
   const [simTime, setSimTime] = useState(12.0);
   const simTimeRef = useRef<number>(12.0);
 
-  // Simulation time progression (updates React display at ~8 Hz to keep 3D viewport smooth)
+  // Simulation time progression (paused while splash is open so main thread stays crisp)
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || showSplash) return;
     let last = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
-      const dur = activeScene.labGroup === 4 ? 20 : 60;
+      const dur = chapter === 5 || chapter === 6 ? 20 : 60;
       const next = (simTimeRef.current + dt * speed) % dur;
       simTimeRef.current = next;
       setSimTime(next);
     }, 125);
     return () => clearInterval(id);
-  }, [isPlaying, speed, activeScene.labGroup]);
+  }, [isPlaying, showSplash, speed, chapter]);
 
   const updateLab = (patch: Partial<LabState>) => {
     setLabState((prev) => ({ ...prev, ...patch }));
@@ -123,7 +139,7 @@ export default function App() {
     setChapter(id);
     setActiveScene(def);
     setPresetTrigger((n) => n + 1);
-    simTimeRef.current = def.labGroup === 4 ? 4 : 18;
+    simTimeRef.current = id === 5 || id === 6 ? 4 : 18;
     setSimTime(simTimeRef.current);
   };
 
@@ -187,22 +203,28 @@ export default function App() {
       {/* Area Kerja Utama Split-Screen (55% 3D Kiri / 45% Buku Kanan untuk kenyamanan baca) */}
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="relative h-[44vh] min-h-[280px] w-full lg:h-full lg:w-[55%] min-w-0 shrink-0 lg:shrink">
-          <SeismologyViewport
-            chapter={chapter}
-            labGroup={activeScene.labGroup}
-            variant={activeScene.variant}
-            choices={getLocalizedChapterSceneChoices(chapter, lang)}
-            onSelectScene={(labGroup, variant) => {
-              setActiveScene({ labGroup, variant });
-              setPresetTrigger((n) => n + 1);
-            }}
-            labState={labState}
-            presetTrigger={presetTrigger}
-            showLabels={showLabels}
-            isPlaying={isPlaying}
-            simTimeRef={simTimeRef}
-            onCanvasGuess={handleCanvasGuess}
-          />
+          {!showSplash ? (
+            <Suspense fallback={<div className="h-full w-full bg-[#dce5e8]" aria-hidden="true" />}>
+              <SeismologyViewport
+                chapter={chapter}
+                labGroup={activeScene.labGroup}
+                variant={activeScene.variant}
+                choices={getLocalizedChapterSceneChoices(chapter, lang)}
+                onSelectScene={(labGroup, variant) => {
+                  setActiveScene({ labGroup, variant });
+                  setPresetTrigger((n) => n + 1);
+                }}
+                labState={labState}
+                presetTrigger={presetTrigger}
+                showLabels={showLabels}
+                isPlaying={isPlaying}
+                simTimeRef={simTimeRef}
+                onCanvasGuess={handleCanvasGuess}
+              />
+            </Suspense>
+          ) : (
+            <div className="h-full w-full bg-[#dce5e8]" aria-hidden="true" />
+          )}
         </div>
 
         <div className="flex-1 min-h-[360px] lg:min-h-0 w-full lg:h-full lg:w-[45%] min-w-0">

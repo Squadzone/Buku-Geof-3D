@@ -40,7 +40,7 @@ export function SeismogramConsole({
   const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; time: number; amp: number; ch: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const seismo = useMemo(() => buildChapterSeismograms(labGroup, labState), [labGroup, labState]);
+  const seismo = useMemo(() => buildChapterSeismograms(chapter, labState), [chapter, labState]);
   const psdData = useMemo(
     () =>
       computePetersonPsd(
@@ -60,7 +60,7 @@ export function SeismogramConsole({
 
   // Reset view mode when changing chapter (default PSD on Bab 4 Derau & Bab 7 Situs/Vault)
   useEffect(() => {
-    if (labGroup === 3) setViewMode('psd');
+    if (chapter === 4 || chapter === 7) setViewMode('psd');
     else setViewMode('trace');
     setZoom(1);
     setPanFrac(0);
@@ -323,7 +323,7 @@ export function SeismogramConsole({
     if (x < padL || x > rect.width - padR) return;
     const time = tStart + ((x - padL) / (rect.width - padL - padR)) * visibleDur;
 
-    if (labGroup === 6 && labState.pickingTool !== 'none') {
+    if (chapter === 11 && labState.pickingTool !== 'none') {
       const rowIdx = Math.max(
         0,
         Math.min(seismo.channels.length - 1, Math.floor(((y - 8) / (rect.height - 30)) * seismo.channels.length))
@@ -365,7 +365,7 @@ export function SeismogramConsole({
           >
             {isEn ? 'PSD Spectrum (Peterson)' : 'Spektrum PSD (Peterson)'}
           </button>
-          {labGroup === 6 && labState.pickingTool !== 'none' && (
+          {chapter === 11 && labState.pickingTool !== 'none' && (
             <span className="ml-2 text-[11px] font-medium text-amber-300">
               {isEn
                 ? `Active Mode: Click a channel to pick ${labState.pickingTool}`

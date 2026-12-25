@@ -50,6 +50,7 @@ export function SeismologyViewport({
   const onGuessRef = useRef(onCanvasGuess);
 
   const [labels, setLabels] = useState<Label3DItem[]>([]);
+  const [webglError, setWebglError] = useState(false);
   const activeSceneRef = useRef<ChapterSceneHandle | null>(null);
   const targetCamRef = useRef<{ pos: THREE.Vector3; look: THREE.Vector3; active: boolean }>({
     pos: new THREE.Vector3(...DEFAULT_CAMERA.pos),
@@ -60,7 +61,10 @@ export function SeismologyViewport({
   stateRef.current = labState;
   showLabelsRef.current = showLabels;
   isPlayingRef.current = isPlaying;
+  labGroupRef.current = labGroup;
+  variantRef.current = variant;
   onGuessRef.current = onCanvasGuess;
+  const forceRenderRef = useRef<(() => void) | null>(null);
 
   const activeMeta =
     choices.find((c) => c.labGroup === labGroup && c.variant === variant) ?? choices[0];
@@ -134,17 +138,26 @@ export function SeismologyViewport({
       }
     })();
 
+    const isMobileViewport = window.innerWidth < 768;
     const width = container.clientWidth || 720;
     const height = container.clientHeight || 480;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglError(true);
+      return;
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, isMobileViewport ? 1.5 : 2)
+    );
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -154,10 +167,6 @@ export function SeismologyViewport({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#dce5e8');
     scene.fog = new THREE.Fog('#dce5e8', 26, 58);
-
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmremGenerator.dispose();
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
     camera.position.set(...DEFAULT_CAMERA.pos);
@@ -172,14 +181,18 @@ export function SeismologyViewport({
       targetCamRef.current.active = false;
     });
 
-    // Soft daylight studio lighting for calm mist-slate backdrop
-    const hemi = new THREE.HemisphereLight(0xfcfbf7, 0x627c87, 1.05);
+    // Soft daylight studio lighting for calm mist-slate backdrop (non-blocking at boot)
+    const hemi = new THREE.HemisphereLight(
+      0xfcfbf7,
+      0x627c87,
+      isSoftwareGl || isMobileViewport ? 1.3 : 1.15
+    );
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xfff8ec, 1.5);
     keyLight.position.set(10, 14, 10);
     keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(isMobileViewport ? 512 : 1024, isMobileViewport ? 512 : 1024);
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 40;
     keyLight.shadow.camera.left = -10;
@@ -190,9 +203,23 @@ export function SeismologyViewport({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xe5f0f4, 0.7);
+    const rimLight = new THREE.DirectionalLight(0xe5f0f4, isSoftwareGl ? 0.9 : 0.75);
     rimLight.position.set(-10, 6, -12);
     scene.add(rimLight);
+
+    let envTimerId = 0;
+    if (!isSoftwareGl && !isMobileViewport) {
+      envTimerId = window.setTimeout(() => {
+        if (disposed) return;
+        try {
+          const pmremGenerator = new THREE.PMREMGenerator(renderer);
+          scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+          pmremGenerator.dispose();
+        } catch {
+          // Abaikan bila perangkat membatasi offscreen cubemap
+        }
+      }, 400);
+    }
 
     // Subtle soft reference grid
     const grid = new THREE.GridHelper(32, 32, 0xa2b6bd, 0xc3d2d7);
@@ -261,6 +288,8 @@ export function SeismologyViewport({
 
     function tick() {
       if (disposed) return;
+      cancelAnimationFrame(frameId);
+      clearTimeout(frameId);
       const now = performance.now();
       const dt = Math.min(0.1, (now - lastTimeMs) / 1000);
       lastTimeMs = now;
@@ -278,6 +307,11 @@ export function SeismologyViewport({
         scene.add(activeHandle.group);
         activeSceneRef.current = activeHandle;
         grid.visible = !(currentBuiltLab === 2 && currentBuiltVariant === 0);
+        if (targetCamRef.current.active) {
+          camera.position.copy(targetCamRef.current.pos);
+          controls.target.copy(targetCamRef.current.look);
+          targetCamRef.current.active = false;
+        }
       }
 
       if (targetCamRef.current.active) {
@@ -327,15 +361,19 @@ export function SeismologyViewport({
       else frameId = requestAnimationFrame(tick);
     }
 
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
     tick();
+
+    forceRenderRef.current = () => {
+      if (disposed) return;
+      tick();
+    };
 
     return () => {
       disposed = true;
+      forceRenderRef.current = null;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      clearTimeout(envTimerId);
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       controls.dispose();
@@ -346,11 +384,9 @@ export function SeismologyViewport({
 
   useEffect(() => {
     labGroupRef.current = labGroup;
-  }, [labGroup]);
-
-  useEffect(() => {
     variantRef.current = variant;
-  }, [variant]);
+    forceRenderRef.current?.();
+  }, [labGroup, variant]);
 
   return (
     <div
@@ -360,6 +396,20 @@ export function SeismologyViewport({
       data-variant={variant}
     >
       <div ref={mountRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
+      {webglError && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#dce5e8] px-6 text-center text-sm text-[#1f2b33]">
+          <div className="max-w-sm rounded-lg border border-[#b4c3c8] bg-[#fcfbf8] p-4 shadow-sm">
+            <p className="font-semibold text-[#16596b]">
+              {en ? '3D WebGL Preview Unavailable' : 'Pratinjau 3D WebGL Tidak Tersedia'}
+            </p>
+            <p className="mt-1 text-xs text-[#41515b]">
+              {en
+                ? 'Your browser disabled WebGL acceleration. Diagrams, 3D controls, and the seismogram console remain active.'
+                : 'Peramban tidak mengaktifkan WebGL. Diagram konsep, kontrol materi, dan konsol seismogram tetap aktif digunakan.'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Pemilih Mode Simulasi 3D Relevan per Bab */}
       <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">

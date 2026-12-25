@@ -26,12 +26,21 @@ export interface ChapterData {
   diagramType:
     | 'faults'
     | 'earth-rays'
+    | 'beachball'
     | 'noise-sources'
     | 'seismometer'
+    | 'digitizer'
+    | 'vault-site'
+    | 'network-gap'
     | 'array-beam'
+    | 'data-format'
     | 'triangulation'
-    | 'beachball'
-    | 'volcano-tsunami';
+    | 'intensity-mmi'
+    | 'volcano'
+    | 'signal-filter'
+    | 'tomography'
+    | 'hazard-hv'
+    | 'eews-tsunami';
 }
 
 /**
@@ -339,7 +348,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Komponen sinyal 6,5 Hz terlipat menjadi gelombang palsu berfrekuensi rendah.',
       },
     ],
-    diagramType: 'seismometer',
+    diagramType: 'digitizer',
   },
   {
     id: 7,
@@ -386,7 +395,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Lantai derau periode pendek maupun panjang turun drastis mendekati batas bawah NLNM.',
       },
     ],
-    diagramType: 'noise-sources',
+    diagramType: 'vault-site',
   },
   {
     id: 8,
@@ -433,7 +442,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Stasiun yang tersebar merata menjaga kualitas pengukuran pada berbagai arah sumber.',
       },
     ],
-    diagramType: 'array-beam',
+    diagramType: 'network-gap',
   },
   {
     id: 9,
@@ -527,7 +536,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Penyatuan cap waktu GNSS dan sampel ADC menghasilkan rekaman siap kirim melalui SeedLink.',
       },
     ],
-    diagramType: 'array-beam',
+    diagramType: 'data-format',
   },
   {
     id: 11,
@@ -621,7 +630,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Bangunan tertentu berayun jauh lebih besar saat frekuensi tanah cocok dengan tinggi gedung.',
       },
     ],
-    diagramType: 'volcano-tsunami',
+    diagramType: 'intensity-mmi',
   },
   {
     id: 13,
@@ -668,7 +677,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Dapur magma mengembang naik di sepanjang saluran pipa menuju kawah pijar.',
       },
     ],
-    diagramType: 'volcano-tsunami',
+    diagramType: 'volcano',
   },
   {
     id: 14,
@@ -715,7 +724,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Ayunan lambat derau laut dan gerigi kota menghilang pada konsol bawah sehingga fase P dan S tampak tajam.',
       },
     ],
-    diagramType: 'beachball',
+    diagramType: 'signal-filter',
   },
   {
     id: 15,
@@ -762,7 +771,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Sinar yang melintasi zona magma mengalami perlambatan waktu tempuh dibanding jalur lempeng dingin.',
       },
     ],
-    diagramType: 'beachball',
+    diagramType: 'tomography',
   },
   {
     id: 16,
@@ -809,7 +818,7 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Estimasi PGA (gal) dan deformasi lateral gedung meningkat drastis.',
       },
     ],
-    diagramType: 'volcano-tsunami',
+    diagramType: 'hazard-hv',
   },
   {
     id: 17,
@@ -856,6 +865,6 @@ export const CHAPTERS: ChapterData[] = [
         observation: 'Status potensi berubah menjadi TINGGI dan gelombang tsunami merambat menuju wilayah pesisir.',
       },
     ],
-    diagramType: 'volcano-tsunami',
+    diagramType: 'eews-tsunami',
   },
 ];

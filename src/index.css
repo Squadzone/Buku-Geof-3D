@@ -357,35 +357,49 @@ input[type="range"].obs-slider::-moz-range-thumb {
   animation: splashPendulum 1.4s ease-in-out infinite;
 }
 
+@keyframes splashProgressBar {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.splash-progress {
+  width: 0%;
+  animation: splashProgressBar 2.25s linear forwards;
+}
+
 .splash-trace {
   stroke-dasharray: 920;
   stroke-dashoffset: 920;
-  animation: splashDrawTrace 3.1s cubic-bezier(0.35, 0.1, 0.25, 1) 0.55s forwards;
+  animation: splashDrawTrace 1.7s cubic-bezier(0.35, 0.1, 0.25, 1) 0.25s forwards;
 }
 
 .splash-marker-p {
   opacity: 0;
-  animation: splashFadeUp 0.4s ease-out 1.35s forwards;
+  animation: splashFadeUp 0.3s ease-out 0.65s forwards;
 }
 
 .splash-marker-pp {
   opacity: 0;
-  animation: splashFadeUp 0.4s ease-out 1.75s forwards;
+  animation: splashFadeUp 0.3s ease-out 0.95s forwards;
 }
 
 .splash-marker-s {
   opacity: 0;
-  animation: splashFadeUp 0.4s ease-out 2.25s forwards;
+  animation: splashFadeUp 0.3s ease-out 1.3s forwards;
 }
 
 .splash-marker-lr {
   opacity: 0;
-  animation: splashFadeUp 0.4s ease-out 2.85s forwards;
+  animation: splashFadeUp 0.3s ease-out 1.7s forwards;
 }
 
 .splash-fade-up {
   opacity: 0;
-  animation: splashFadeUp 0.65s ease-out forwards;
+  animation: splashFadeUp 0.55s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -398,6 +412,10 @@ input[type="range"].obs-slider::-moz-range-thumb {
   .splash-telemetry,
   .splash-pendulum {
     animation: none;
+  }
+  .splash-progress {
+    animation: none;
+    width: 100%;
   }
   .splash-ray,
   .splash-ray-core,
